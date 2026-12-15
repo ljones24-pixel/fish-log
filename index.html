@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!--
+  Fish Log — Version 2
+  ------------------------------------------------------------
+  The main page. It holds the four screens (Log, Catches, Stats, Settings).
+  Only one screen shows at a time; app.js switches between them.
+  Nothing pops up over the screen: messages appear in the bar at the top.
+-->
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d2b33">
+  <meta name="description" content="Log your fish and see when and where you catch the most.">
+  <title>Fish Log</title>
+
+  <!-- Makes it installable as an app -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fish Log">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== TOP BAR: logbook name, undo/redo, messages ===== -->
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="brand-float" aria-hidden="true"></span>
+        <div>
+          <div class="brand-name">Fish Log</div>
+          <div class="book-name" id="bookName">My logbook</div>
+        </div>
+      </div>
+      <div class="undo-redo">
+        <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+      </div>
+    </div>
+    <!-- Friendly messages show here (never over the screen) -->
+    <div class="status" id="status" role="status" aria-live="polite">Ready</div>
+  </header>
+
+  <main id="main">
+
+    <!-- ===== SCREEN 1: LOG A CATCH ===== -->
+    <section class="screen" id="screen-log">
+      <h1 id="logTitle">Log a catch</h1>
+
+      <form id="catchForm" autocomplete="off">
+        <input type="hidden" id="editId">
+
+        <!-- Photo (NEW in Version 2): snap it, and time, place and weather fill in -->
+        <div class="photo-card" id="photoCard">
+          <div class="photo-buttons" id="photoButtons">
+            <label class="btn btn-big btn-float file-btn">📸 Take photo
+              <input type="file" id="photoCamera" accept="image/*" capture="environment">
+            </label>
+            <label class="btn btn-big btn-ghost file-btn">🖼 Choose photo
+              <input type="file" id="photoGallery" accept="image/*">
+            </label>
+          </div>
+          <div class="photo-preview hidden" id="photoPreview">
+            <img id="photoImg" alt="Your catch">
+            <button type="button" class="btn btn-big btn-float" id="quickSaveBtn">🎣 Save now, add details later</button>
+            <button type="button" class="btn btn-ghost" id="removePhotoBtn">Remove photo</button>
+          </div>
+          <p class="hint" id="photoHint">Quickest way: snap your fish. The time, place and weather are filled in for you.</p>
+        </div>
+
+        <!-- Species -->
+        <label class="field-label" for="species">What did you catch? <span class="optional" id="speciesOptional"></span></label>
+        <input class="big-input" id="species" placeholder="e.g. Carp">
+        <div class="chips" id="speciesChips"></div>
+
+        <!-- Weight -->
+        <label class="field-label">How heavy? <span class="optional">(optional)</span></label>
+        <div class="weight-row" id="weightLb">
+          <div class="unit-box"><input class="big-input" id="wLb" type="number" inputmode="decimal" min="0" step="1" placeholder="0"><span>lb</span></div>
+          <div class="unit-box"><input class="big-input" id="wOz" type="number" inputmode="decimal" min="0" max="15.9" step="0.1" placeholder="0"><span>oz</span></div>
+        </div>
+        <div class="weight-row hidden" id="weightKg">
+          <div class="unit-box"><input class="big-input" id="wKg" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><span>kg</span></div>
+        </div>
+
+        <!-- Length -->
+        <label class="field-label" for="lengthCm">How long? <span class="optional">(optional)</span></label>
+        <div class="unit-box"><input class="big-input" id="lengthCm" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"><span>cm</span></div>
+
+        <!-- Bait -->
+        <label class="field-label" for="bait">Bait or lure</label>
+        <input class="big-input" id="bait" placeholder="e.g. Sweetcorn">
+        <div class="chips" id="baitChips"></div>
+
+        <!-- Method -->
+        <label class="field-label" for="method">Method <span class="optional">(optional)</span></label>
+        <input class="big-input" id="method" placeholder="e.g. Float, Feeder, Spinning">
+        <div class="chips" id="methodChips"></div>
+
+        <!-- Spot -->
+        <label class="field-label" for="spot">Where? (spot name)</label>
+        <input class="big-input" id="spot" placeholder="e.g. Willow Lake, peg 12">
+        <div class="chips" id="spotChips"></div>
+
+        <!-- When -->
+        <label class="field-label" for="when">When?</label>
+        <div class="when-row">
+          <input class="big-input" id="when" type="datetime-local" required>
+          <button type="button" class="btn btn-ghost" id="nowBtn">Now</button>
+        </div>
+
+        <!-- Location + weather -->
+        <div class="weather-card" id="weatherCard">
+          <button type="button" class="btn btn-big btn-water" id="getWeatherBtn">📍 Get location &amp; weather</button>
+          <div class="weather-preview" id="weatherPreview">
+            Tap the button to save your location and the weather with this catch.
+          </div>
+        </div>
+
+        <!-- Released? -->
+        <label class="toggle">
+          <input type="checkbox" id="released" checked>
+          <span>Released back</span>
+        </label>
+
+        <!-- Notes -->
+        <label class="field-label" for="notes">Notes <span class="optional">(optional)</span></label>
+        <textarea class="big-input" id="notes" rows="3" placeholder="Anything useful: water colour, depth, what others caught…"></textarea>
+
+        <!-- Buttons -->
+        <button type="submit" class="btn btn-big btn-float" id="saveBtn">🎣 Save catch</button>
+        <div class="edit-actions hidden" id="editActions">
+          <button type="button" class="btn btn-big btn-ghost" id="cancelEditBtn">Cancel editing</button>
+          <button type="button" class="btn btn-big btn-danger" id="deleteCatchBtn">Delete this catch</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== SCREEN 2: CATCH LIST ===== -->
+    <section class="screen hidden" id="screen-list">
+      <h1>Your catches</h1>
+      <input class="big-input search" id="search" type="search" placeholder="Search species, bait, spot…">
+      <div id="catchList" class="catch-list"></div>
+    </section>
+
+    <!-- ===== SCREEN 3: STATS ===== -->
+    <section class="screen hidden" id="screen-stats">
+      <h1>Your patterns</h1>
+      <div id="statTiles" class="tiles"></div>
+      <div id="insights" class="insights"></div>
+      <div id="charts"></div>
+    </section>
+
+    <!-- ===== SCREEN 4: SETTINGS, LOGBOOKS, BACKUPS ===== -->
+    <section class="screen hidden" id="screen-settings">
+      <h1>Settings</h1>
+
+      <!-- Logbooks (multiple projects) -->
+      <div class="panel">
+        <h2>Logbooks</h2>
+        <p class="hint">Keep separate logs, for example one for you and one for a friend, or one per lake.</p>
+        <div id="bookList" class="book-list"></div>
+        <div class="when-row">
+          <input class="big-input" id="newBookName" placeholder="New logbook name">
+          <button type="button" class="btn btn-water" id="addBookBtn">Add</button>
+        </div>
+      </div>
+
+      <!-- Units -->
+      <div class="panel">
+        <h2>Units</h2>
+        <div class="segmented" id="unitPicker">
+          <button type="button" data-unit="lb">lb &amp; oz</button>
+          <button type="button" data-unit="kg">kg</button>
+        </div>
+      </div>
+
+      <!-- Backups -->
+      <div class="panel">
+        <h2>Backups</h2>
+        <p class="hint">Your catches are saved on this phone automatically. Download a backup now and then, in case you lose or change your phone. Backup files include your photos, so they can be large.</p>
+        <button type="button" class="btn btn-big btn-water" id="downloadBackupBtn">⬇ Download backup file</button>
+        <label class="btn btn-big btn-ghost file-btn">
+          ⬆ Restore from backup file
+          <input type="file" id="restoreFile" accept=".json,application/json">
+        </label>
+        <h3>Automatic daily backups</h3>
+        <div id="autoBackups" class="book-list"></div>
+      </div>
+
+      <!-- The "are you sure?" x3 box appears here, inside the page -->
+      <div id="confirmArea"></div>
+
+      <!-- Danger zone -->
+      <div class="panel danger-panel">
+        <h2>Start again</h2>
+        <p class="hint">Deletes every logbook and catch on this phone. Download a backup first.</p>
+        <button type="button" class="btn btn-big btn-danger" id="eraseAllBtn">Delete everything</button>
+      </div>
+
+      <p class="version">Fish Log · Version 2</p>
+    </section>
+  </main>
+
+  <!-- ===== BOTTOM NAVIGATION (big buttons) ===== -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-screen="log"><span>🎣</span>Log</button>
+    <button class="nav-btn" data-screen="list"><span>📋</span>Catches</button>
+    <button class="nav-btn" data-screen="stats"><span>📊</span>Stats</button>
+    <button class="nav-btn" data-screen="settings"><span>⚙️</span>Settings</button>
+  </nav>
+
+  <!-- Scripts: order matters (app.js uses the others) -->
+  <script src="js/storage.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
