@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2 — js/charts.js
+   Fish Log — Version 2.1 — charts.js
    Works out the patterns in your catches and draws bar charts.
    Charts are plain HTML (no extra libraries), so they work offline.
    ============================================================ */

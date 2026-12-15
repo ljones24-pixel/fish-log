@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2 — js/photos.js   (NEW in Version 2)
+   Fish Log — Version 2.1 — photos.js   (NEW in Version 2)
    Saves fish photos on the phone (IndexedDB, which has much more
    room than normal storage), shrinks them so they don't fill
    your phone, and reads the time/place hidden inside a photo.

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 2
+  Fish Log — Version 2.1
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
@@ -16,8 +16,8 @@
 
   <!-- Makes it installable as an app -->
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fish Log">
 
@@ -201,7 +201,7 @@
         <button type="button" class="btn btn-big btn-danger" id="eraseAllBtn">Delete everything</button>
       </div>
 
-      <p class="version">Fish Log · Version 2</p>
+      <p class="version">Fish Log · Version 2.1</p>
     </section>
   </main>
 
@@ -214,10 +214,10 @@
   </nav>
 
   <!-- Scripts: order matters (app.js uses the others) -->
-  <script src="js/storage.js"></script>
-  <script src="js/photos.js"></script>
-  <script src="js/weather.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/app.js"></script>
+  <script src="storage.js"></script>
+  <script src="photos.js"></script>
+  <script src="weather.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

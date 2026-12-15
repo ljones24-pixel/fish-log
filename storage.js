@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2 — js/storage.js
+   Fish Log — Version 2.1 — storage.js
    Saving, loading, undo/redo and backups.
    Everything is stored on the phone itself (localStorage).
    Nothing is sent to the internet.

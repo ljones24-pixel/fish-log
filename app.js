@@ -1,8 +1,9 @@
 /* ============================================================
-   Fish Log — Version 2 — js/app.js
+   Fish Log — Version 2.1 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 2.1: all files in one folder (easier to upload).
    Version 2 adds: photos, quick log from a photo, photos in backups.
    ============================================================ */
 
