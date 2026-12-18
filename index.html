@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 2.1
+  Fish Log — Version 3
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
+  Version 3 adds: fishing trips, a fish collection, personal bests,
+  a map of your catches and a weekly backup reminder.
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -48,6 +50,9 @@
 
     <!-- ===== SCREEN 1: LOG A CATCH ===== -->
     <section class="screen" id="screen-log">
+      <!-- Fishing trip bar (NEW in Version 3) -->
+      <div id="tripBar" class="trip-bar"></div>
+
       <h1 id="logTitle">Log a catch</h1>
 
       <form id="catchForm" autocomplete="off">
@@ -73,7 +78,8 @@
 
         <!-- Species -->
         <label class="field-label" for="species">What did you catch? <span class="optional" id="speciesOptional"></span></label>
-        <input class="big-input" id="species" placeholder="e.g. Carp">
+        <input class="big-input" id="species" placeholder="e.g. Carp" list="speciesList">
+        <datalist id="speciesList"></datalist>
         <div class="chips" id="speciesChips"></div>
 
         <!-- Weight -->
@@ -142,8 +148,26 @@
     <!-- ===== SCREEN 2: CATCH LIST ===== -->
     <section class="screen hidden" id="screen-list">
       <h1>Your catches</h1>
-      <input class="big-input search" id="search" type="search" placeholder="Search species, bait, spot…">
-      <div id="catchList" class="catch-list"></div>
+      <!-- Switch between single catches and whole trips (Version 3) -->
+      <div class="segmented list-mode" id="listMode">
+        <button type="button" data-mode="catches" class="on">Catches</button>
+        <button type="button" data-mode="trips">Trips</button>
+      </div>
+      <div id="catchesView">
+        <input class="big-input search" id="search" type="search" placeholder="Search species, bait, spot…">
+        <div id="catchList" class="catch-list"></div>
+      </div>
+      <div id="tripsView" class="hidden">
+        <div id="tripList" class="catch-list"></div>
+      </div>
+    </section>
+
+    <!-- ===== SCREEN: FISH COLLECTION (NEW in Version 3) ===== -->
+    <section class="screen hidden" id="screen-collection">
+      <h1>Your collection</h1>
+      <div id="dexProgress" class="dex-progress"></div>
+      <div id="fishDetail"></div>
+      <div id="dexGroups"></div>
     </section>
 
     <!-- ===== SCREEN 3: STATS ===== -->
@@ -151,12 +175,23 @@
       <h1>Your patterns</h1>
       <div id="statTiles" class="tiles"></div>
       <div id="insights" class="insights"></div>
+      <!-- Map (Version 3): needs internet to show the map pictures -->
+      <div class="chart" id="mapBox">
+        <h3>Map of your catches</h3>
+        <div id="map" class="map"></div>
+        <p class="chart-note" id="mapNote"></p>
+      </div>
+      <!-- Personal bests (Version 3) -->
+      <div id="personalBests"></div>
       <div id="charts"></div>
     </section>
 
     <!-- ===== SCREEN 4: SETTINGS, LOGBOOKS, BACKUPS ===== -->
     <section class="screen hidden" id="screen-settings">
       <h1>Settings</h1>
+
+      <!-- Weekly backup reminder (Version 3) -->
+      <div id="backupReminder"></div>
 
       <!-- Logbooks (multiple projects) -->
       <div class="panel">
@@ -201,7 +236,7 @@
         <button type="button" class="btn btn-big btn-danger" id="eraseAllBtn">Delete everything</button>
       </div>
 
-      <p class="version">Fish Log · Version 2.1</p>
+      <p class="version">Fish Log · Version 3</p>
     </section>
   </main>
 
@@ -209,8 +244,9 @@
   <nav class="bottom-nav">
     <button class="nav-btn active" data-screen="log"><span>🎣</span>Log</button>
     <button class="nav-btn" data-screen="list"><span>📋</span>Catches</button>
+    <button class="nav-btn" data-screen="collection"><span>📖</span>Collection</button>
     <button class="nav-btn" data-screen="stats"><span>📊</span>Stats</button>
-    <button class="nav-btn" data-screen="settings"><span>⚙️</span>Settings</button>
+    <button class="nav-btn" data-screen="settings"><span>⚙️</span>Settings<i class="nav-badge hidden" id="settingsBadge"></i></button>
   </nav>
 
   <!-- Scripts: order matters (app.js uses the others) -->
@@ -218,6 +254,8 @@
   <script src="photos.js"></script>
   <script src="weather.js"></script>
   <script src="charts.js"></script>
+  <script src="fishdex.js"></script>
+  <script src="map.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

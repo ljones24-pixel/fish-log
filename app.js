@@ -1,8 +1,9 @@
 /* ============================================================
-   Fish Log — Version 2.1 — app.js
+   Fish Log — Version 3 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 3 adds: fishing trips, fish collection, personal bests, map, backup reminder.
    Version 2.1: all files in one folder (easier to upload).
    Version 2 adds: photos, quick log from a photo, photos in backups.
    ============================================================ */
@@ -62,6 +63,7 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'screen-' + name));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
     if (name === 'stats') renderStats();   // charts drawn fresh each time
+    if (name === 'collection') renderCollection();
     window.scrollTo(0, 0);
   }
 
@@ -139,6 +141,10 @@
     renderChips('baitChips', 'bait', mostUsed('bait'));
     renderChips('methodChips', 'method', mostUsed('method'));
     renderChips('spotChips', 'spot', Store.book().spots.map(s => s.name), pickSpot);
+
+    // Suggestions while typing the species (Version 3)
+    const dl = $('speciesList');
+    if (!dl.children.length) dl.innerHTML = Fishdex.SPECIES.map(sp => `<option value="${esc(sp.name)}">`).join('');
   }
 
   // Choosing a saved spot reuses its location and fetches the weather
@@ -348,14 +354,27 @@
     };
     const name = c.species || 'fish';
 
+    // Version 3: is it a new fish for the collection, or a personal best?
+    const others = Store.book().catches.filter(x => x.id !== c.id);
+    const key = speciesKey(c.species);
+    const dexFish = Fishdex.match(c.species);
+    const isNewForDex = dexFish && !others.some(x => speciesKey(x.species) === key);
+    const prevBest = Math.max(0, ...others.filter(x => key && speciesKey(x.species) === key).map(x => x.weightG || 0));
+    const isPB = c.weightG && key && prevBest > 0 && c.weightG > prevBest;
+    let message = editId ? `Changes saved to your ${name} ✓` : (c.species ? `Saved your ${name} ✓` : 'Saved ✓ Add the name later from Catches.');
+    if (isPB) message = `🏆 New personal best for ${dexFish ? dexFish.name : c.species}! ${weightText(c.weightG)} (was ${weightText(prevBest)})`;
+    if (isNewForDex) message = `🎉 New fish for your collection: ${dexFish.name}!` + (isPB ? ' And a personal best!' : '');
+
     const label = editId ? `Updated ${name}` : `Added ${name}`;
     change(label, d => {
       const book = d.books.find(b => b.id === d.currentBookId);
       if (editId) {
         const i = book.catches.findIndex(x => x.id === editId);
-        if (i >= 0) { c.created = book.catches[i].created; book.catches[i] = c; }
+        if (i >= 0) { c.created = book.catches[i].created; c.tripId = book.catches[i].tripId || null; book.catches[i] = c; }
       } else {
         c.created = new Date().toISOString();
+        const trip = (book.trips || []).find(t => !t.end);   // link to the trip that's running
+        c.tripId = trip ? trip.id : null;
         book.catches.push(c);
       }
       // Remember the spot (and its location) for next time
@@ -364,10 +383,11 @@
         if (!s) book.spots.push({ name: c.spot, lat: c.lat, lon: c.lon });
         else if (s.lat == null && c.lat != null) { s.lat = c.lat; s.lon = c.lon; }
       }
-    }, editId ? `Changes saved to your ${name} ✓` : (c.species ? `Saved your ${name} ✓` : 'Saved ✓ Add the name later from Catches.'));
+    }, message);
 
     resetForm();
-    showScreen('list');
+    showScreen(isNewForDex ? 'collection' : 'list');
+    if (isNewForDex) showFishDetail(dexFish.id);
   }
 
   function deleteCurrentCatch() {
@@ -409,6 +429,7 @@
       return;
     }
 
+    const pbIds = personalBestIds();
     let lastDay = '';
     shown.forEach(c => {
       const day = dayText(c.time);
@@ -429,7 +450,7 @@
         <div>
           <div class="catch-top">
             <span class="catch-species">${c.species ? esc(c.species) : 'Fish'}</span>
-            <span class="catch-weight">${esc(weightText(c.weightG))}</span>
+            <span class="catch-weight">${pbIds.has(c.id) ? '🏆 ' : ''}${esc(weightText(c.weightG))}</span>
           </div>
           <div class="catch-meta">${meta}</div>
           <div class="catch-meta">${wx}${c.moon ? ' · ' + esc(c.moon.name) : ''}</div>
@@ -450,14 +471,16 @@
   function renderStats() {
     const catches = Store.book().catches;
     const tiles = $('statTiles'), insights = $('insights'), charts = $('charts');
-    tiles.innerHTML = insights.innerHTML = charts.innerHTML = '';
+    tiles.innerHTML = insights.innerHTML = charts.innerHTML = $('personalBests').innerHTML = '';
 
     if (!catches.length) {
       charts.innerHTML = '<div class="empty"><b>No stats yet</b>Log a few catches and your patterns will show up here.</div>';
       insights.classList.add('hidden');
+      $('mapBox').classList.add('hidden');
       return;
     }
     insights.classList.remove('hidden');
+    $('mapBox').classList.remove('hidden');
 
     // --- Summary tiles ---
     const biggest = catches.filter(c => c.weightG).sort((a, b) => b.weightG - a.weightG)[0];
@@ -473,6 +496,16 @@
       tile('Best time', bestTime ? bestTime.label : '—', bestTime ? plural(bestTime.count) : 'No clear winner yet') +
       tile('Best spot', bestSpot ? bestSpot.label : '—', bestSpot ? plural(bestSpot.count) : 'No clear winner yet');
 
+    // Trips (Version 3)
+    const trips = Store.book().trips || [];
+    const tr = tripRates();
+    if (trips.length) {
+      const blanks = trips.filter(t => t.end && !catchesInTrip(t).length).length;
+      tiles.innerHTML +=
+        tile('Fishing trips', trips.length, blanks ? `${blanks} blank${blanks === 1 ? '' : 's'}` : 'No blanks yet') +
+        tile('Hours fished', tr.totalHours.toFixed(1), tr.totalHours ? `${(tr.totalFish / tr.totalHours).toFixed(1)} fish per hour` : '');
+    }
+
     // --- Plain-English insights ---
     const withWx = catches.filter(c => c.weather);
     const lines = [];
@@ -484,6 +517,8 @@
       if (t && list.length >= 3) lines.push(text(t.label, t.count, list.length));
     };
     sentence('timeOfDay', catches, (l, n, all) => `Most of your fish come in the <b>${l.toLowerCase()}</b> (${n} of ${all}).`);
+    const bestRate = Charts.top(tr.rows);
+    if (bestRate && tr.totalHours >= 3) lines.push(`For every hour you fish, the <b>${bestRate.label.toLowerCase()}</b> is your best time (${bestRate.text}).`);
     sentence('bait', catches, (l, n) => `Your best bait so far is <b>${esc(l)}</b> (${n} catches).`);
     sentence('pressure', withWx, l => `You catch more when pressure is <b>${l.split(' ')[0].toLowerCase()}</b>.`);
     sentence('trend', withWx, l => `Pressure was usually <b>${l.toLowerCase()}</b> when you caught.`);
@@ -491,10 +526,18 @@
     sentence('moon', catches, l => `The <b>${l.toLowerCase()}</b> has been your luckiest moon phase.`);
     if (!lines.length) lines.push('No clear patterns yet. Keep logging and they will appear.');
     insights.innerHTML = `<h2>What your log says</h2><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>
-      <p class="chart-note">Honest note: this shows when you <i>caught</i> fish, not when fish bite best. If you mostly fish in the evening, evening will look best.</p>`;
+      <p class="chart-note">${tr.totalHours
+        ? 'Tip: the “Fish per hour” chart is the fairest one, because it counts how long you fished, blanks too.'
+        : 'Honest note: this shows when you <i>caught</i> fish, not when fish bite best. Start a fishing trip on the Log screen to see fish per hour, which is fairer.'}</p>`;
+
+    // Map + personal bests (Version 3)
+    renderMap(catches);
+    renderPersonalBests();
 
     // --- Charts ---
     const wxNote = `Counts only catches with weather saved (${withWx.length} of ${catches.length}).`;
+    if (tr.totalHours) charts.append(Charts.bar('Fish per hour fished', tr.rows,
+      `From ${trips.length} trip${trips.length === 1 ? '' : 's'}, ${tr.totalHours.toFixed(1)} hours in total.`, true));
     charts.append(
       Charts.bar('Time of day', timeRows),
       Charts.bar('Hour by hour', Charts.count(catches, 'hour')),
@@ -509,6 +552,329 @@
       Charts.bar('Cloud', Charts.count(withWx, 'cloud'), wxNote),
       Charts.bar('Moon phase', Charts.count(catches, 'moon'))
     );
+  }
+
+  /* ==========================================================
+     7b. MAP + PERSONAL BESTS (Version 3)
+     ========================================================== */
+  // Same fish = same key, even if typed differently ("carp" / "Common carp")
+  function speciesKey(name) {
+    if (!name) return '';
+    const m = Fishdex.match(name);
+    return m ? m.id : name.trim().toLowerCase();
+  }
+  function speciesName(name) {
+    const m = Fishdex.match(name);
+    return m ? m.name : name;
+  }
+
+  // The id of the heaviest catch of each species
+  function personalBestIds() {
+    const best = {};
+    Store.book().catches.forEach(c => {
+      const k = speciesKey(c.species);
+      if (!k || !c.weightG) return;
+      if (!best[k] || c.weightG > best[k].weightG) best[k] = c;
+    });
+    return new Set(Object.values(best).map(c => c.id));
+  }
+
+  function renderPersonalBests() {
+    const ids = personalBestIds();
+    const bests = Store.book().catches.filter(c => ids.has(c.id))
+      .sort((a, b) => speciesName(a.species).localeCompare(speciesName(b.species)));
+    const box = $('personalBests');
+    if (!bests.length) {
+      box.innerHTML = '<div class="chart"><h3>🏆 Personal bests</h3><p class="chart-note">Add weights to your catches to see your biggest of each fish.</p></div>';
+      return;
+    }
+    box.innerHTML = `<div class="chart"><h3>🏆 Personal bests</h3>${bests.map(c => `
+      <div class="pb-row"><span>${esc(speciesName(c.species))}</span>
+      <b>${esc(weightText(c.weightG))}</b><small>${esc(dayText(c.time))}${c.spot ? ' · ' + esc(c.spot) : ''}</small></div>`).join('')}</div>`;
+  }
+
+  function renderMap(catches) {
+    const groups = new Map();
+    catches.filter(c => c.lat != null && c.lon != null).forEach(c => {
+      const k = c.lat.toFixed(3) + ',' + c.lon.toFixed(3);   // about 100 m squares
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(c);
+    });
+    const points = [...groups.values()].map(list => {
+      const spot = list.find(c => c.spot)?.spot || 'Unnamed spot';
+      const counts = {};
+      list.forEach(c => { const n = c.species ? speciesName(c.species) : 'Fish'; counts[n] = (counts[n] || 0) + 1; });
+      const fish = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([n, k]) => `${esc(n)} × ${k}`).join('<br>');
+      return { lat: list[0].lat, lon: list[0].lon, count: list.length,
+               html: `<b>${esc(spot)}</b><br>${list.length} ${list.length === 1 ? 'catch' : 'catches'}<br>${fish}` };
+    });
+    FishMap.show($('map'), $('mapNote'), points);
+  }
+
+  /* ==========================================================
+     7c. FISHING TRIPS (Version 3)
+     ========================================================== */
+  const activeTrip = () => (Store.book().trips || []).find(t => !t.end);
+  const catchesInTrip = t => Store.book().catches.filter(c => c.tripId === t.id);
+  const tripEnd = t => t.end ? new Date(t.end) : new Date();
+
+  function durationText(ms) {
+    const mins = Math.max(0, Math.round(ms / 60000));
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h ? `${h}h ${m}m` : `${m}m`;
+  }
+
+  // The bar at the top of the Log screen
+  function renderTripBar() {
+    const bar = $('tripBar');
+    const t = activeTrip();
+    if (!t) {
+      bar.className = 'trip-bar';
+      bar.innerHTML = `<button type="button" class="btn btn-ghost trip-start" id="startTripBtn">▶ Start a fishing trip</button>
+        <p class="hint">Tap when you start fishing. It counts the time you fish, even if you catch nothing, so your stats are fairer.</p>`;
+      $('startTripBtn').onclick = startTrip;
+      return;
+    }
+    const n = catchesInTrip(t).length;
+    const ms = Date.now() - new Date(t.start);
+    bar.className = 'trip-bar live';
+    bar.innerHTML = `<div class="trip-live">
+        <div><b><span class="live-dot"></span>Fishing trip running</b>
+        <small>Started ${timeText(t.start)} · ${durationText(ms)} · ${n} ${n === 1 ? 'fish' : 'fish'}</small></div>
+        <button type="button" class="btn btn-float" id="endTripBtn">■ End trip</button>
+      </div>
+      ${ms > 12 * 3600000 ? '<p class="hint warn-text">Started over 12 hours ago. Forgot to end it? End it now, then fix the end time in Catches → Trips.</p>' : ''}`;
+    $('endTripBtn').onclick = endTrip;
+  }
+
+  function startTrip() {
+    const trip = { id: Store.newId(), start: new Date().toISOString(), end: null, spot: tidy($('spot').value) };
+    change('Started a trip', d => { d.books.find(b => b.id === d.currentBookId).trips.push(trip); },
+      'Trip started ✓ Every catch you log now is part of this trip. Good luck! 🎣');
+  }
+
+  function endTrip() {
+    const t = activeTrip();
+    if (!t) return;
+    const n = catchesInTrip(t).length;
+    const len = durationText(Date.now() - new Date(t.start));
+    change('Ended trip', d => {
+      const trip = d.books.find(b => b.id === d.currentBookId).trips.find(x => x.id === t.id);
+      trip.end = new Date().toISOString();
+      if (!trip.spot) trip.spot = catchesInTrip(t).find(c => c.spot)?.spot || '';
+    }, n ? `Trip ended: ${len}, ${n} fish ✓` : `Trip ended: ${len}. A blank this time, but it still counts towards your stats.`);
+  }
+
+  // List of trips (Catches screen → Trips)
+  let openTripId = null;
+  function renderTrips() {
+    const list = $('tripList');
+    const trips = [...(Store.book().trips || [])].sort((a, b) => b.start.localeCompare(a.start));
+    if (!trips.length) {
+      list.innerHTML = '<div class="empty"><b>No trips yet</b>Tap “▶ Start a fishing trip” on the Log screen when you start fishing.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    trips.forEach(t => {
+      const fish = catchesInTrip(t);
+      const card = document.createElement('div');
+      card.className = 'catch-card trip-card';
+      const species = [...new Set(fish.map(c => c.species ? speciesName(c.species) : 'Fish'))].slice(0, 4).join(', ');
+      card.innerHTML = `<button type="button" class="trip-head">
+          <div class="catch-top"><span class="catch-species">${esc(dayText(t.start))}</span>
+          <span class="catch-weight">${fish.length ? `${fish.length} fish` : '<span class="blank-tag">Blank</span>'}</span></div>
+          <div class="catch-meta">${timeText(t.start)}–${t.end ? timeText(t.end) : 'now'} · ${durationText(tripEnd(t) - new Date(t.start))}${t.spot ? ' · ' + esc(t.spot) : ''}${t.end ? '' : ' · <b>running</b>'}</div>
+          ${species ? `<div class="catch-meta">${esc(species)}</div>` : ''}
+        </button>`;
+      card.querySelector('.trip-head').onclick = () => { openTripId = openTripId === t.id ? null : t.id; renderTrips(); };
+      if (openTripId === t.id) card.appendChild(tripEditor(t));
+      list.appendChild(card);
+    });
+  }
+
+  // Change a trip's times/spot, or delete it
+  function tripEditor(t) {
+    const box = document.createElement('div');
+    box.className = 'trip-edit';
+    box.innerHTML = `
+      <label class="field-label">Started</label><input class="big-input" type="datetime-local" data-f="start" value="${toInput(new Date(t.start))}">
+      <label class="field-label">Ended</label><input class="big-input" type="datetime-local" data-f="end" value="${t.end ? toInput(new Date(t.end)) : ''}">
+      <label class="field-label">Spot</label><input class="big-input" data-f="spot" value="${esc(t.spot || '')}" placeholder="e.g. Willow Lake">
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-water" data-a="save">Save trip</button>
+        <button type="button" class="btn btn-danger" data-a="delete">Delete trip</button>
+      </div>
+      <p class="hint">Deleting a trip keeps its catches.</p>`;
+    const f = n => box.querySelector(`[data-f="${n}"]`).value;
+    box.querySelector('[data-a="save"]').onclick = () => {
+      const start = f('start'), end = f('end');
+      if (!start) { say('Please pick when the trip started.', 'warn'); return; }
+      if (end && new Date(end) <= new Date(start)) { say('The end time must be after the start time.', 'warn'); return; }
+      if (!end && activeTrip() && activeTrip().id !== t.id) { say('Only one trip can be running. Please add an end time.', 'warn'); return; }
+      change('Updated trip', d => {
+        const trip = d.books.find(b => b.id === d.currentBookId).trips.find(x => x.id === t.id);
+        trip.start = new Date(start).toISOString();
+        trip.end = end ? new Date(end).toISOString() : null;
+        trip.spot = tidy(f('spot'));
+      }, 'Trip saved ✓');
+      openTripId = null; renderTrips();
+    };
+    box.querySelector('[data-a="delete"]').onclick = () => {
+      change('Deleted trip', d => {
+        const book = d.books.find(b => b.id === d.currentBookId);
+        book.trips = book.trips.filter(x => x.id !== t.id);
+        book.catches.forEach(c => { if (c.tripId === t.id) c.tripId = null; });
+      }, 'Trip deleted (its catches are kept). Changed your mind?');
+      openTripId = null; renderTrips();
+    };
+    return box;
+  }
+
+  // Fish per hour for each time of day, from all trips
+  function tripRates() {
+    const order = ['Early morning', 'Morning', 'Afternoon', 'Evening', 'Night'];
+    const hours = Object.fromEntries(order.map(k => [k, 0]));
+    const fish = Object.fromEntries(order.map(k => [k, 0]));
+    const STEP = 5 * 60000;   // count time in 5-minute slices
+    (Store.book().trips || []).forEach(t => {
+      const a = new Date(t.start).getTime(), b = Math.min(tripEnd(t).getTime(), a + 48 * 3600000);
+      for (let x = a; x < b; x += STEP) hours[Weather.timeOfDay(x)] += Math.min(STEP, b - x) / 3600000;
+      catchesInTrip(t).forEach(c => fish[Weather.timeOfDay(c.time)]++);
+    });
+    const totalHours = order.reduce((s, k) => s + hours[k], 0);
+    const totalFish = order.reduce((s, k) => s + fish[k], 0);
+    const rows = order.map(k => {
+      const h = hours[k], rate = h >= .25 ? fish[k] / h : 0;
+      return { label: k, count: fish[k], value: rate,
+               text: h >= .25 ? `${rate.toFixed(1)}/hr` : 'not fished',
+               tip: h >= .25 ? `${k}: ${fish[k]} fish in ${h.toFixed(1)} hours = ${rate.toFixed(1)} per hour` : `${k}: you haven't fished at this time yet` };
+    });
+    return { rows, totalHours, totalFish };
+  }
+
+  /* ==========================================================
+     7d. FISH COLLECTION (Version 3)
+     ========================================================== */
+  let openFishId = null;
+
+  // All catches grouped by which collection fish they are
+  function dexCatches() {
+    const byId = {}, others = {};
+    Store.book().catches.forEach(c => {
+      if (!c.species) return;
+      const m = Fishdex.match(c.species);
+      if (m) (byId[m.id] = byId[m.id] || []).push(c);
+      else (others[c.species] = others[c.species] || []).push(c);
+    });
+    return { byId, others };
+  }
+
+  function renderCollection() {
+    const { byId, others } = dexCatches();
+    const total = Fishdex.SPECIES.length;
+    const found = Fishdex.SPECIES.filter(sp => byId[sp.id]).length;
+    $('dexProgress').innerHTML = `<div class="dex-count"><b>${found}</b> of ${total} fish found</div>
+      <div class="dex-bar"><div style="width:${found / total * 100}%"></div></div>
+      <p class="hint">Catch a fish to reveal it. Tap any fish to learn about it.</p>`;
+
+    const groups = $('dexGroups');
+    groups.innerHTML = '';
+    Fishdex.GROUPS.forEach(g => {
+      const list = Fishdex.SPECIES.filter(sp => sp.group === g);
+      const got = list.filter(sp => byId[sp.id]).length;
+      const sec = document.createElement('section');
+      sec.innerHTML = `<h2 class="dex-group">${g} <small>${got} of ${list.length}</small></h2><div class="dex-grid"></div>`;
+      const grid = sec.querySelector('.dex-grid');
+      list.forEach(sp => {
+        const mine = byId[sp.id] || [];
+        const best = Math.max(0, ...mine.map(c => c.weightG || 0));
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'fish-card ' + (mine.length ? 'caught' : 'locked');
+        card.innerHTML = `${Fishdex.drawFish(sp, !mine.length)}
+          <span class="fish-name">${esc(sp.name)}</span>
+          <span class="fish-sub">${mine.length ? `Caught ${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''}` : 'Not caught yet'}</span>`;
+        card.onclick = () => showFishDetail(sp.id);
+        grid.appendChild(card);
+      });
+      groups.appendChild(sec);
+    });
+
+    // Fish you typed that aren't in the list
+    const otherNames = Object.keys(others).sort();
+    if (otherNames.length) {
+      const sec = document.createElement('section');
+      sec.innerHTML = `<h2 class="dex-group">Other fish you've caught <small>${otherNames.length}</small></h2>
+        <div class="chips">${otherNames.map(n => `<span class="chip on">${esc(n)} × ${others[n].length}</span>`).join('')}</div>
+        <p class="hint">Not in the collection list yet, or spelt differently. Check the spelling to add them to the collection.</p>`;
+      groups.appendChild(sec);
+    }
+    if (openFishId) showFishDetail(openFishId, false);
+  }
+
+  // Big view of one fish, shown at the top of the screen (not over it)
+  async function showFishDetail(id, scroll = true) {
+    const sp = Fishdex.SPECIES.find(x => x.id === id);
+    if (!sp) return;
+    openFishId = id;
+    const mine = (dexCatches().byId[id] || []).sort((a, b) => a.time.localeCompare(b.time));
+    const box = $('fishDetail');
+    const bestC = mine.filter(c => c.weightG).sort((a, b) => b.weightG - a.weightG)[0];
+    const withPhoto = [...mine].reverse().find(c => c.photoId);
+    box.innerHTML = `<div class="fish-detail ${mine.length ? 'caught' : 'locked'}">
+        <div class="fish-detail-art">${Fishdex.drawFish(sp, !mine.length)}</div>
+        <h2>${esc(sp.name)}</h2>
+        <div class="fish-group">${esc(sp.group)}</div>
+        <p>${esc(sp.fact)}</p>
+        ${mine.length ? `<div class="fish-facts">
+            <div><small>Caught</small>${mine.length} ${mine.length === 1 ? 'time' : 'times'}</div>
+            <div><small>First caught</small>${esc(dayText(mine[0].time))}</div>
+            <div><small>Personal best</small>${bestC ? '🏆 ' + esc(weightText(bestC.weightG)) : 'No weight yet'}</div>
+          </div>
+          ${withPhoto ? '<img class="fish-photo" alt="Your photo of this fish">' : ''}`
+          : '<p class="locked-text">🔒 Not caught yet. Catch one to unlock it!</p>'}
+        <button type="button" class="btn btn-ghost" id="closeFishBtn">Close</button>
+      </div>`;
+    $('closeFishBtn').onclick = () => { openFishId = null; box.innerHTML = ''; };
+    if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (withPhoto) {
+      const u = await Photos.url(withPhoto.photoId, 'full');
+      const img = box.querySelector('.fish-photo');
+      if (u && img) img.src = u;
+    }
+  }
+
+  /* ==========================================================
+     7e. WEEKLY BACKUP REMINDER (Version 3)
+     Stored separately so undo doesn't change it.
+     ========================================================== */
+  const DAY = 86400000;
+  function readNum(key) { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } }
+  function writeNum(key, n) { try { localStorage.setItem(key, String(n)); } catch {} }
+
+  function backupDue() {
+    const total = Store.data.books.reduce((s, b) => s + b.catches.length, 0);
+    if (total < 3) return false;
+    if (Date.now() < readNum('fishlog.backupSnooze')) return false;
+    const last = readNum('fishlog.lastBackup');
+    return !last || Date.now() - last > 7 * DAY;
+  }
+
+  function renderBackupReminder() {
+    const due = backupDue();
+    $('settingsBadge').classList.toggle('hidden', !due);
+    const box = $('backupReminder');
+    if (!due) { box.innerHTML = ''; return; }
+    const last = readNum('fishlog.lastBackup');
+    box.innerHTML = `<div class="panel reminder">
+        <h2>💾 Time for a backup</h2>
+        <p class="hint">${last ? `Your last backup was ${Math.floor((Date.now() - last) / DAY)} days ago.` : "You haven't downloaded a backup yet."}
+        If you lose or break your phone, a backup is the only way to get your catches back.</p>
+        <button type="button" class="btn btn-big btn-water" id="reminderBackupBtn">⬇ Download backup now</button>
+        <button type="button" class="btn btn-ghost" id="snoozeBtn">Remind me in 3 days</button>
+      </div>`;
+    $('reminderBackupBtn').onclick = () => $('downloadBackupBtn').click();
+    $('snoozeBtn').onclick = () => { writeNum('fishlog.backupSnooze', Date.now() + 3 * DAY); renderBackupReminder(); say("OK, I'll remind you in 3 days."); };
   }
 
   /* ==========================================================
@@ -699,8 +1065,12 @@
     showUnits();
     renderFormChips();
     renderList();
+    renderTrips();
+    renderTripBar();
     renderSettings();
+    renderBackupReminder();
     if (!$('screen-stats').classList.contains('hidden')) renderStats();
+    if (!$('screen-collection').classList.contains('hidden')) renderCollection();
   }
 
   /* ==========================================================
@@ -720,6 +1090,13 @@
     $('cancelEditBtn').onclick = () => { resetForm(); showScreen('list'); say('Editing cancelled. Nothing changed.'); };
     $('deleteCatchBtn').onclick = deleteCurrentCatch;
     $('search').oninput = renderList;
+    document.querySelectorAll('#listMode button').forEach(b => b.onclick = () => {
+      const trips = b.dataset.mode === 'trips';
+      document.querySelectorAll('#listMode button').forEach(x => x.classList.toggle('on', x === b));
+      $('catchesView').classList.toggle('hidden', trips);
+      $('tripsView').classList.toggle('hidden', !trips);
+    });
+    setInterval(() => { if (activeTrip()) renderTripBar(); }, 60000);   // keep the trip timer ticking
     $('photoCamera').onchange = e => { photoPicked(e.target.files[0], true); e.target.value = ''; };
     $('photoGallery').onchange = e => { photoPicked(e.target.files[0], false); e.target.value = ''; };
     $('removePhotoBtn').onclick = removePhoto;
@@ -736,6 +1113,9 @@
       say('Making your backup…');
       const photos = await Photos.exportPhotos(photoIdsIn(Store.data));
       Store.downloadBackup(photos);
+      writeNum('fishlog.lastBackup', Date.now());
+      writeNum('fishlog.backupSnooze', 0);
+      renderBackupReminder();
       say('Backup file downloaded ✓ Keep it somewhere safe, like Google Drive or email.', 'ok');
     };
     $('restoreFile').onchange = e => {
@@ -758,7 +1138,9 @@
     resetForm();
     renderAll();
     tidyPhotos();
-    say('Ready. Everything saves automatically.');
+    if (backupDue()) say('💾 Time for a backup. Open Settings to download one.', 'warn');
+    else if (activeTrip()) say('Your fishing trip is still running.', 'ok');
+    else say('Ready. Everything saves automatically.');
 
     // Make it work offline and installable
     if ('serviceWorker' in navigator) {

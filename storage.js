@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2.1 — storage.js
+   Fish Log — Version 3 — storage.js
    Saving, loading, undo/redo and backups.
    Everything is stored on the phone itself (localStorage).
    Nothing is sent to the internet.
@@ -27,7 +27,7 @@ const Store = (() => {
   }
 
   function blankBook(name, id = newId()) {
-    return { id, name, created: new Date().toISOString(), catches: [], spots: [] };
+    return { id, name, created: new Date().toISOString(), catches: [], spots: [], trips: [] };
   }
 
   // Checks a loaded/restored file looks like Fish Log data, and fixes small gaps
@@ -42,6 +42,7 @@ const Store = (() => {
       b.name = b.name || 'Logbook';
       b.catches = Array.isArray(b.catches) ? b.catches : [];
       b.spots = Array.isArray(b.spots) ? b.spots : [];
+      b.trips = Array.isArray(b.trips) ? b.trips : [];   // fishing trips (Version 3)
     });
     if (!data.books.some(b => b.id === data.currentBookId)) data.currentBookId = data.books[0].id;
     return data;

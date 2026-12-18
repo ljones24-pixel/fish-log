@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2.1 — style.css
+   Fish Log — Version 3 — style.css
    Look: deep lake water with a bright orange fishing float.
    Phone first: big buttons, big text, nothing over the screen.
    ============================================================ */
@@ -298,27 +298,129 @@ input[type="datetime-local"].big-input { color-scheme: dark; }
 /* ---------- Bottom navigation ---------- */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: rgba(10,34,40,.98); border-top: 1px solid var(--deep-3);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .nav-btn {
+  position: relative;
   height: var(--nav-h); border: 0; background: transparent; color: var(--reed);
-  font-size: .85rem; font-weight: 700; cursor: pointer;
+  font-size: .74rem; font-weight: 700; cursor: pointer; padding: 0 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
 }
 .nav-btn span { font-size: 1.6rem; filter: grayscale(.6); }
 .nav-btn.active { color: var(--float); }
 .nav-btn.active span { filter: none; }
 
+/* ============================================================
+   Version 3 additions
+   ============================================================ */
+
+/* Little dot on Settings when a backup is due */
+.nav-badge {
+  position: absolute; top: 12px; right: calc(50% - 20px);
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--float); border: 2px solid var(--deep);
+}
+
+/* ---------- Trip bar (top of Log screen) ---------- */
+.trip-bar { margin: 4px 0 6px; }
+.trip-bar .trip-start { width: 100%; }
+.trip-bar .hint { margin: 8px 2px 0; font-size: .85rem; }
+.trip-bar.live {
+  background: linear-gradient(120deg, rgba(111,208,155,.16), rgba(63,182,196,.12));
+  border: 1.5px solid rgba(111,208,155,.55); border-radius: var(--radius); padding: 12px 14px;
+}
+.trip-live { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trip-live small { display: block; color: var(--reed); margin-top: 2px; }
+.trip-live .btn { flex-shrink: 0; }
+.live-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--good); margin-right: 8px; animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: .35; } }
+.warn-text { color: #ffc46b !important; }
+
+/* ---------- Catches / Trips switch ---------- */
+.list-mode { margin-bottom: 14px; }
+.trip-card { padding: 0; }
+.trip-head {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  color: inherit; font: inherit; padding: 14px 16px; cursor: pointer;
+}
+.blank-tag {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .82rem;
+  background: rgba(143,184,168,.18); color: var(--reed);
+}
+.trip-edit { padding: 0 16px 16px; border-top: 1px solid var(--deep-3); }
+.trip-edit .field-label { margin-top: 12px; }
+
+/* ---------- Map ---------- */
+.map { height: 320px; border-radius: 12px; overflow: hidden; background: #0a2328; }
+.leaflet-popup-content { font-size: 14px; line-height: 1.4; color: #12262b; }
+
+/* ---------- Personal bests ---------- */
+.pb-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid var(--deep-3);
+}
+.pb-row:last-child { border-bottom: 0; }
+.pb-row b { color: var(--float); }
+.pb-row small { grid-column: 1 / -1; color: var(--reed); font-size: .8rem; }
+
+/* ---------- Backup reminder ---------- */
+.reminder { border-color: rgba(255,122,61,.6); background: rgba(255,122,61,.1); }
+.reminder .btn-ghost { width: 100%; margin-top: 10px; }
+
+/* ---------- Fish collection ---------- */
+.dex-progress { margin-bottom: 8px; }
+.dex-count { font-size: 1.05rem; color: var(--reed); }
+.dex-count b { font-size: 1.8rem; color: var(--float); margin-right: 4px; }
+.dex-bar { height: 12px; border-radius: 999px; background: var(--deep-2); border: 1px solid var(--deep-3); overflow: hidden; margin: 6px 0 4px; }
+.dex-bar div { height: 100%; background: linear-gradient(90deg, var(--water), var(--float)); border-radius: 999px; transition: width .6s ease; }
+.dex-group { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+.dex-group small { color: var(--reed); font-weight: 600; font-size: .85rem; }
+.dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fish-card {
+  display: flex; flex-direction: column; align-items: stretch; text-align: left;
+  background: var(--deep-2); border: 1px solid var(--deep-3); border-radius: var(--radius);
+  padding: 8px 10px 10px; color: var(--foam); font: inherit; cursor: pointer; min-height: var(--tap);
+}
+.fish-card.locked { background: linear-gradient(160deg, #1b4b55, #143b44); }
+.fish-card.caught { border-color: rgba(255,122,61,.45); }
+.fish-card:active { transform: scale(.98); }
+.fish-svg { width: 100%; height: auto; display: block; }
+.fish-name { font-weight: 800; font-size: .95rem; margin-top: 2px; }
+.fish-card.locked .fish-name { color: var(--reed); }
+.fish-sub { font-size: .78rem; color: var(--reed); }
+.fish-card.caught .fish-sub { color: var(--float); }
+
+#fishDetail, #confirmArea { scroll-margin-top: 120px; }
+.fish-detail {
+  background: var(--deep-2); border: 2px solid var(--float); border-radius: var(--radius);
+  padding: 12px 16px 16px; margin: 10px 0 6px;
+}
+.fish-detail.locked { border-color: var(--deep-3); }
+.fish-detail-art { background: rgba(0,0,0,.15); border-radius: 12px; }
+.fish-detail.locked .fish-detail-art { background: linear-gradient(160deg, #1b4b55, #143b44); }
+.fish-detail h2 { font-size: 1.4rem; margin: 10px 0 0; }
+.fish-group { color: var(--water); font-weight: 700; font-size: .85rem; }
+.fish-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.fish-facts div { background: rgba(0,0,0,.18); border-radius: 12px; padding: 8px 10px; font-weight: 700; font-size: .9rem; }
+.fish-facts small { display: block; color: var(--reed); font-weight: 400; font-size: .75rem; }
+.fish-photo { width: 100%; border-radius: 12px; margin: 6px 0 4px; max-height: 50vh; object-fit: cover; }
+.locked-text { color: var(--reed); font-weight: 700; }
+.fish-detail .btn-ghost { width: 100%; margin-top: 10px; }
+
 /* Wider screens (PC): a little more breathing room */
 @media (min-width: 700px) {
   .tiles { grid-template-columns: repeat(4, 1fr); }
+  .dex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bottom-nav { max-width: 640px; margin: 0 auto; border-radius: 20px 20px 0 0; border: 1px solid var(--deep-3); }
 }
 
 /* Respect "reduce motion" setting */
 @media (prefers-reduced-motion: reduce) {
-  .brand-float { animation: none; }
+  .brand-float, .live-dot { animation: none; }
   .bar { transition: none; }
 }

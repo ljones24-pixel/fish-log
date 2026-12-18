@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2.1 — weather.js
+   Fish Log — Version 3 — weather.js
    Gets your location, the weather, moon phase and time of day.
    Weather comes from Open-Meteo (free, no account or key needed).
    ============================================================ */

@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 2.1 — charts.js
+   Fish Log — Version 3 — charts.js
    Works out the patterns in your catches and draws bar charts.
    Charts are plain HTML (no extra libraries), so they work offline.
    ============================================================ */
@@ -85,18 +85,21 @@ const Charts = (() => {
   }
 
   // The bucket with the most catches (or null if no clear winner)
+  // (uses r.value if a row has one, e.g. fish per hour)
+  const val = r => r.value ?? r.count;
   function top(rows) {
-    const max = Math.max(0, ...rows.map(r => r.count));
+    const max = Math.max(0, ...rows.map(val));
     if (max === 0) return null;
-    const winners = rows.filter(r => r.count === max);
+    const winners = rows.filter(r => val(r) === max);
     return winners.length === 1 && winners[0].label !== 'Other' ? winners[0] : null;
   }
 
   // ---------- Drawing a bar chart ----------
   /* title: chart heading
-     rows:  [{label, count}]
-     note:  small text under the chart (optional) */
-  function bar(title, rows, note) {
+     rows:  [{label, count}]  — or for rates (Version 3): [{label, count, value, text, tip}]
+     note:  small text under the chart (optional)
+     rate:  true when rows show a rate (like fish per hour), not a share */
+  function bar(title, rows, note, rate = false) {
     const total = rows.reduce((s, r) => s + r.count, 0);
     const box = el('div', 'chart');
     box.appendChild(el('h3', '', title));
@@ -106,12 +109,12 @@ const Charts = (() => {
       return box;
     }
 
-    const max = Math.max(...rows.map(r => r.count));
+    const max = Math.max(...rows.map(val)) || 1;
     const best = top(rows);
 
     rows.forEach(r => {
       const pct = Math.round(r.count / total * 100);
-      const tip = `${r.label}: ${r.count} ${r.count === 1 ? 'catch' : 'catches'} (${pct}% of your catches)`;
+      const tip = r.tip || `${r.label}: ${r.count} ${r.count === 1 ? 'catch' : 'catches'} (${pct}% of your catches)`;
       const row = el('div', 'bar-row' + (best && best.label === r.label ? ' top' : ''));
       row.title = tip;                         // shows on hover (PC) or long-press
       row.tabIndex = 0;
@@ -120,10 +123,11 @@ const Charts = (() => {
       row.appendChild(el('div', 'bar-label', r.label));
       const track = el('div', 'bar-track');
       const b = el('div', 'bar');
-      b.style.width = r.count ? `calc(${(r.count / max) * 100}% - 40px)` : '0';
-      if (!r.count) b.style.minWidth = '0';
+      const v = val(r);
+      b.style.width = v ? `calc(${(v / max) * 100}% - ${rate ? 70 : 40}px)` : '0';
+      if (!v) b.style.minWidth = '0';
       track.appendChild(b);
-      track.appendChild(el('span', 'bar-value', r.count ? String(r.count) : ''));
+      track.appendChild(el('span', 'bar-value', r.text ?? (r.count ? String(r.count) : '')));
       row.appendChild(track);
       box.appendChild(row);
     });
@@ -134,8 +138,11 @@ const Charts = (() => {
     const details = el('details');
     details.appendChild(el('summary', '', 'Show as a table'));
     const table = el('table');
-    table.innerHTML = '<tr><th>Group</th><th>Fish</th><th>Share</th></tr>' +
-      rows.map(r => `<tr><td>${esc(r.label)}</td><td>${r.count}</td><td>${Math.round(r.count / total * 100)}%</td></tr>`).join('');
+    table.innerHTML = rate
+      ? '<tr><th>Group</th><th>Fish</th><th>Rate</th></tr>' +
+        rows.map(r => `<tr><td>${esc(r.label)}</td><td>${r.count}</td><td>${esc(r.text || '—')}</td></tr>`).join('')
+      : '<tr><th>Group</th><th>Fish</th><th>Share</th></tr>' +
+        rows.map(r => `<tr><td>${esc(r.label)}</td><td>${r.count}</td><td>${Math.round(r.count / total * 100)}%</td></tr>`).join('');
     details.appendChild(table);
     box.appendChild(details);
     return box;
