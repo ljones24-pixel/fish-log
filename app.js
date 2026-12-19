@@ -1,8 +1,10 @@
 /* ============================================================
-   Fish Log — Version 3 — app.js
+   Fish Log — Version 4 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 4 adds: tidier Log page, drop-down lists, automatic time/place/weather, Estimate button,
+     collection section buttons.
    Version 3 adds: fishing trips, fish collection, personal bests, map, backup reminder.
    Version 2.1: all files in one folder (easier to upload).
    Version 2 adds: photos, quick log from a photo, photos in backups.
@@ -64,6 +66,7 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
     if (name === 'stats') renderStats();   // charts drawn fresh each time
     if (name === 'collection') renderCollection();
+    if (name === 'log') maybeAutoLocate();
     window.scrollTo(0, 0);
   }
 
@@ -113,39 +116,78 @@
      5. THE CATCH FORM
      ========================================================== */
 
-  // Most-used values, for the quick-pick chips
+  // Most-used values (used to put your favourites at the top of the lists)
   function mostUsed(field, limit = 8) {
     const counts = {};
     Store.book().catches.forEach(c => { if (c[field]) counts[c[field]] = (counts[c[field]] || 0) + 1; });
     return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, limit);
   }
 
-  function renderChips(boxId, inputId, values, onPick) {
-    const box = $(boxId);
-    box.innerHTML = '';
-    values.forEach(v => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip';
-      b.textContent = v;
-      b.onclick = () => { $(inputId).value = v; if (onPick) onPick(v); };
-      box.appendChild(b);
-    });
+  /* ---------- Drop-down lists (Version 4) ---------- */
+  const COMMON_BAITS = ['Sweetcorn', 'Maggots', 'Worms', 'Bread', 'Boilies', 'Pellets', 'Casters', 'Luncheon meat',
+    'Spinner', 'Plug', 'Soft plastic lure', 'Fly', 'Mackerel strip', 'Squid', 'Ragworm', 'Lugworm', 'Peeler crab', 'Feathers'];
+  const COMMON_METHODS = ['Float', 'Feeder', 'Method feeder', 'Ledger', 'Pole', 'Surface', 'Free-lining', 'Spinning',
+    'Lure fishing', 'Fly fishing', 'Drop shot', 'Beachcasting', 'Feathering', 'Pier fishing', 'Boat fishing'];
+  let combos = {};
+
+  // Filters a list of words by what's been typed
+  const matches = (text, q) => !q || text.toLowerCase().includes(q.toLowerCase());
+  // "Use what I typed" option, when it isn't already in the list
+  function typedOption(q, all) {
+    if (!q || all.some(v => v.toLowerCase() === q.toLowerCase())) return [];
+    return [{ value: tidy(q), label: `Use “${tidy(q)}”` }];
   }
 
-  function renderFormChips() {
-    const starterSpecies = ['Carp', 'Roach', 'Perch', 'Pike', 'Bream', 'Tench', 'Trout', 'Mackerel'];
-    const used = mostUsed('species');
-    const species = [...new Set([...used, ...starterSpecies])].slice(0, 10);
-    renderChips('speciesChips', 'species', species);
-    renderChips('baitChips', 'bait', mostUsed('bait'));
-    renderChips('methodChips', 'method', mostUsed('method'));
-    renderChips('spotChips', 'spot', Store.book().spots.map(s => s.name), pickSpot);
-
-    // Suggestions while typing the species (Version 3)
-    const dl = $('speciesList');
-    if (!dl.children.length) dl.innerHTML = Fishdex.SPECIES.map(sp => `<option value="${esc(sp.name)}">`).join('');
+  // Puts "Use what I typed" first if nothing else matches, otherwise at the end
+  function typedLast(q, all, groups) {
+    const typed = { title: '', items: typedOption(q, all) };
+    return groups.some(g => g.items.length) ? [...groups, typed] : [typed];
   }
+
+  // Fish list: your recent fish first, then lakes & rivers, then sea
+  function speciesSource(q) {
+    const caught = new Set(Object.keys(dexCatches().byId));
+    const ql = q.toLowerCase();
+    const fits = sp => !q || [sp.name, ...sp.aliases].some(n => n.toLowerCase().includes(ql));
+    const item = sp => ({ value: sp.name, label: sp.name,
+      note: caught.has(sp.id) ? 'caught' : '',
+      icon: `<span class="combo-fish">${Fishdex.drawFish(sp, !caught.has(sp.id))}</span>` });
+    const recent = mostUsed('species', 5).filter(n => matches(n, q)).map(n => ({ value: n, label: n, note: 'recent' }));
+    const allNames = [...Fishdex.SPECIES.map(sp => sp.name), ...recent.map(r => r.value)];
+    return typedLast(q, allNames, [
+      { title: 'Your recent fish', items: recent },
+      ...Fishdex.GROUPS.map(g => ({ title: g, items: Fishdex.SPECIES.filter(sp => sp.group === g && fits(sp)).map(item) }))
+    ]);
+  }
+
+  // Simple lists: things you've used, then common suggestions
+  function simpleSource(field, common) {
+    return q => {
+      const used = mostUsed(field, 6).filter(v => matches(v, q));
+      const rest = common.filter(v => matches(v, q) && !used.some(u => u.toLowerCase() === v.toLowerCase()));
+      return typedLast(q, [...used, ...common], [
+        { title: 'You use', items: used.map(v => ({ value: v, label: v })) },
+        { title: 'Ideas', items: rest.map(v => ({ value: v, label: v })) }
+      ]);
+    };
+  }
+
+  function spotSource(q) {
+    const spots = Store.book().spots.map(s => s.name).filter(n => matches(n, q));
+    return typedLast(q, Store.book().spots.map(s => s.name), [
+      { title: 'Your spots', items: spots.map(n => ({ value: n, label: n })) }
+    ]);
+  }
+
+  function setupCombos() {
+    combos.species = Combo.attach($('species'), speciesSource);
+    combos.bait = Combo.attach($('bait'), simpleSource('bait', COMMON_BAITS));
+    combos.method = Combo.attach($('method'), simpleSource('method', COMMON_METHODS));
+    combos.spot = Combo.attach($('spot'), spotSource, pickSpot);
+  }
+
+  // (Kept the old name so the rest of the app still works) – refreshes open lists
+  function renderFormChips() { Object.values(combos).forEach(c => c.refresh()); }
 
   // Choosing a saved spot reuses its location and fetches the weather
   function pickSpot(name) {
@@ -162,18 +204,82 @@
     $('weightKg').classList.toggle('hidden', !kg);
   }
 
+  /* ---------- Automatic time + location (Version 4) ---------- */
+  let whenTouched = false;   // false = "When" keeps following the clock
+  let lastFix = null;        // last location found: { lat, lon, weather, t }
+  let lastAutoTry = 0;
+
+  function updateWhenSummary() {
+    const v = $('when').value;
+    if (!whenTouched && !$('editId').value) $('whenSummary').textContent = 'Now (updates by itself)';
+    else $('whenSummary').textContent = v ? new Date(v).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not set';
+  }
+
+  // When you open the Log page, find your location and weather by itself
+  function maybeAutoLocate() {
+    if ($('editId').value || pending.lat != null) return;
+    if (Date.now() - lastAutoTry < 2 * 60000) return;   // not more than every 2 minutes
+    lastAutoTry = Date.now();
+    locateAndLoadWeather(true);
+  }
+
+  /* ---------- Estimate weight from length, or length from weight (Version 4) ---------- */
+  let est = { weight: false, length: false };   // which boxes hold estimates
+
+  function estimate() {
+    const sp = Fishdex.match($('species').value);
+    const k = sp ? sp.k : 1.2;
+    const g = readWeight();
+    const cm = parseFloat($('lengthCm').value) || 0;
+    const about = sp ? '' : ' (rough: pick the fish from the list for a better guess)';
+    if (g && cm) { say('You’ve filled in both. Clear the one you want me to estimate, then tap Estimate.', 'warn'); return; }
+    if (!g && !cm) { say('Type the length or the weight first, then tap Estimate.', 'warn'); $('lengthCm').focus(); return; }
+    if (cm) {
+      const grams = Math.round(k * cm ** 3 / 100);
+      writeWeight(grams);
+      est.weight = true;
+      say(`Estimated weight: about ${weightText(grams)}${about}. Could be 15% out either way.`, 'ok');
+    } else {
+      const len = Math.round((g * 100 / k) ** (1 / 3) * 2) / 2;
+      $('lengthCm').value = len;
+      est.length = true;
+      say(`Estimated length: about ${len} cm${about}. Could be 15% out either way.`, 'ok');
+    }
+    showEstimates();
+  }
+
+  // Marks boxes that hold an estimate
+  function showEstimates() {
+    ['wLb', 'wOz', 'wKg'].forEach(id => $(id).classList.toggle('estimated', est.weight));
+    $('lengthCm').classList.toggle('estimated', est.length);
+    $('estimateHint').innerHTML = est.weight || est.length
+      ? `<b>~ Estimated ${est.weight ? 'weight' : 'length'}.</b> Personal bests only count real weighed fish.`
+      : 'Only measured one? Fill in the length <i>or</i> the weight, then tap Estimate to work out the other.';
+  }
+
   // Empty the form, ready for a new catch
   function resetForm() {
     $('catchForm').reset();
     $('editId').value = '';
     $('when').value = toInput(new Date());
+    whenTouched = false;
+    $('whenEdit').classList.add('hidden');
+    $('changeWhenBtn').textContent = 'Change';
     $('released').checked = true;
     pending = { lat: null, lon: null, weather: null, photoId: null };
+    // Still at the same place? Reuse the location from the last 20 minutes
+    if (lastFix && Date.now() - lastFix.t < 20 * 60000) {
+      pending.lat = lastFix.lat; pending.lon = lastFix.lon;
+      pending.weather = lastFix.weather;
+    }
+    est = { weight: false, length: false };
+    showEstimates();
     showPhoto();
     $('logTitle').textContent = 'Log a catch';
     $('saveBtn').textContent = '🎣 Save catch';
     $('editActions').classList.add('hidden');
     showUnits();
+    updateWhenSummary();
     showWeatherPreview();
   }
 
@@ -190,65 +296,69 @@
     $('method').value = c.method || '';
     $('spot').value = c.spot || '';
     $('when').value = toInput(new Date(c.time));
+    whenTouched = true;
     $('released').checked = !!c.released;
     $('notes').value = c.notes || '';
     pending = { lat: c.lat ?? null, lon: c.lon ?? null, weather: c.weather || null, photoId: c.photoId || null };
+    est = { weight: !!c.weightEst, length: !!c.lengthEst };
+    showEstimates();
     showPhoto();
     $('logTitle').textContent = 'Edit catch';
     $('saveBtn').textContent = '💾 Save changes';
     $('editActions').classList.remove('hidden');
+    updateWhenSummary();
     showWeatherPreview();
     showScreen('log');
   }
 
-  // The weather box under the form
+  // The "Filled in for you" box
   function showWeatherPreview(loadingText) {
     const p = $('weatherPreview');
     const btn = $('getWeatherBtn');
     btn.disabled = !!loadingText;
-    if (loadingText) { p.textContent = loadingText; return; }
+    if (loadingText) { p.innerHTML = `<div class="auto-line loading">⏳ ${esc(loadingText)}</div>`; return; }
 
     const w = pending.weather;
     const when = $('when').value || new Date();
     const m = Weather.moon(when);
+    const place = pending.lat != null ? '📍 Location saved ✓' : '📍 No location yet';
     if (!w) {
-      p.innerHTML = pending.lat != null
-        ? `Location saved ✓ (no weather yet). Moon: ${m.name}.
-           <button type="button" class="btn btn-ghost btn-big" id="retryWeatherBtn">🌦 Try weather again for this place</button>`
-        : 'Tap the button to save your location and the weather with this catch.';
+      p.innerHTML = `<div class="auto-line">${place}</div>
+        <div class="auto-line muted">🌦 No weather yet${pending.lat != null ? '' : '. Tap “Update” below to try again'}</div>
+        <div class="auto-line muted">🌙 ${m.name} · ${Weather.timeOfDay(when)}</div>
+        ${pending.lat != null ? '<button type="button" class="link-btn" id="retryWeatherBtn">Try the weather again</button>' : ''}`;
       const retry = $('retryWeatherBtn');
       if (retry) retry.onclick = loadWeather;
-      btn.textContent = '📍 Get location & weather';
       return;
     }
-    p.innerHTML = `<div class="weather-grid">
-      <div><small>Weather</small>${esc(w.desc)}</div>
-      <div><small>Temperature</small>${w.tempC}°C</div>
-      <div><small>Pressure</small>${w.pressure} mb, ${esc(w.pressureTrend)}</div>
-      <div><small>Wind</small>${w.windMph} mph ${esc(w.windDir)}</div>
-      <div><small>Cloud</small>${w.cloud}%</div>
-      <div><small>Rain</small>${w.rainMm} mm</div>
-      <div><small>Moon</small>${m.name}</div>
-      <div><small>Time of day</small>${Weather.timeOfDay(when)}</div>
-    </div>`;
-    btn.textContent = '📍 Update location & weather';
+    p.innerHTML = `<div class="auto-line">${place}</div>
+      <div class="auto-chips">
+        <span>🌦 ${esc(w.desc)}, ${w.tempC}°C</span>
+        <span>💨 ${w.windMph} mph ${esc(w.windDir)}</span>
+        <span>🧭 ${w.pressure} mb, ${esc(w.pressureTrend)}</span>
+        <span>☁️ ${w.cloud}% cloud</span>
+        <span>🌧 ${w.rainMm} mm rain</span>
+        <span>🌙 ${m.name}</span>
+      </div>`;
   }
 
   // Ask the phone for its location, then get the weather
-  async function locateAndLoadWeather() {
+  // quiet = true when it happens by itself (no warning messages at the top)
+  async function locateAndLoadWeather(quiet = false) {
     showWeatherPreview('Finding your location…');
     try {
       const loc = await Weather.getLocation();
       pending.lat = loc.lat; pending.lon = loc.lon;
-      await loadWeather();
+      lastFix = { lat: loc.lat, lon: loc.lon, weather: null, t: Date.now() };
+      await loadWeather(quiet);
     } catch (e) {
       showWeatherPreview();
-      say(Weather.friendly(e), 'warn');
+      if (!quiet) say(Weather.friendly(e), 'warn');
     }
   }
 
   // Get the weather for the saved location at the "When?" time
-  async function loadWeather() {
+  async function loadWeather(quiet = false) {
     if (pending.lat == null) return;
     const ask = ++weatherRequest;
     showWeatherPreview('Getting the weather…');
@@ -256,11 +366,12 @@
       const w = await Weather.fetchWeather(pending.lat, pending.lon, $('when').value);
       if (ask !== weatherRequest) return;      // a newer request has taken over
       pending.weather = w;
-      say('Weather added ✓', 'ok');
+      if (lastFix && lastFix.lat === pending.lat && !whenTouched) lastFix.weather = w;
+      if (quiet !== true) say('Weather added ✓', 'ok');
     } catch (e) {
       if (ask !== weatherRequest) return;
       pending.weather = null;
-      say(Weather.friendly(e), 'warn');
+      if (quiet !== true) say(Weather.friendly(e), 'warn');
     }
     showWeatherPreview();
   }
@@ -304,15 +415,18 @@
     // Use the time the photo was taken (if it's different from now)
     if (ex.date && !isNaN(ex.date) && Math.abs(Date.now() - ex.date) > 10 * 60000 && isNew) {
       $('when').value = toInput(ex.date);
+      whenTouched = true;
+      updateWhenSummary();
       say('Used the time the photo was taken ✓', 'ok');
     } else {
       say('Photo added ✓', 'ok');
     }
 
     // Location: from the photo if it has one, otherwise from the phone (if the photo is from now)
-    if (pending.lat != null) { loadWeather(); return; }
-    if (ex.lat != null) {
+    if (ex.lat != null) {                       // the photo knows where it was taken: use that
       pending.lat = ex.lat; pending.lon = ex.lon;
+      loadWeather();
+    } else if (pending.lat != null) {           // otherwise keep the location we already have
       loadWeather();
     } else {
       const recent = fromCamera || !ex.date || Math.abs(Date.now() - ex.date) < 2 * 3600000;
@@ -332,6 +446,7 @@
     ev.preventDefault();
     const species = $('species').value.trim();
     if (!species && !pending.photoId) { say('Please type what you caught, or add a photo.', 'warn'); $('species').focus(); return; }
+    if (!whenTouched && !$('editId').value) $('when').value = toInput(new Date());   // keep 'now' up to date
     const whenVal = $('when').value;
     if (!whenVal) { say('Please pick when you caught it.', 'warn'); return; }
 
@@ -340,6 +455,8 @@
       id: editId || Store.newId(),
       species: tidy(species),
       weightG: readWeight(),
+      weightEst: est.weight && !!readWeight(),         // Version 4: true if worked out by Estimate
+      lengthEst: est.length && !!parseFloat($('lengthCm').value),
       lengthCm: parseFloat($('lengthCm').value) || null,
       bait: tidy($('bait').value),
       method: tidy($('method').value),
@@ -359,8 +476,8 @@
     const key = speciesKey(c.species);
     const dexFish = Fishdex.match(c.species);
     const isNewForDex = dexFish && !others.some(x => speciesKey(x.species) === key);
-    const prevBest = Math.max(0, ...others.filter(x => key && speciesKey(x.species) === key).map(x => x.weightG || 0));
-    const isPB = c.weightG && key && prevBest > 0 && c.weightG > prevBest;
+    const prevBest = Math.max(0, ...others.filter(x => key && !x.weightEst && speciesKey(x.species) === key).map(x => x.weightG || 0));
+    const isPB = c.weightG && !c.weightEst && key && prevBest > 0 && c.weightG > prevBest;   // estimates don't count
     let message = editId ? `Changes saved to your ${name} ✓` : (c.species ? `Saved your ${name} ✓` : 'Saved ✓ Add the name later from Catches.');
     if (isPB) message = `🏆 New personal best for ${dexFish ? dexFish.name : c.species}! ${weightText(c.weightG)} (was ${weightText(prevBest)})`;
     if (isNewForDex) message = `🎉 New fish for your collection: ${dexFish.name}!` + (isPB ? ' And a personal best!' : '');
@@ -450,7 +567,7 @@
         <div>
           <div class="catch-top">
             <span class="catch-species">${c.species ? esc(c.species) : 'Fish'}</span>
-            <span class="catch-weight">${pbIds.has(c.id) ? '🏆 ' : ''}${esc(weightText(c.weightG))}</span>
+            <span class="catch-weight">${pbIds.has(c.id) ? '🏆 ' : ''}${c.weightEst && c.weightG ? '~' : ''}${esc(weightText(c.weightG))}</span>
           </div>
           <div class="catch-meta">${meta}</div>
           <div class="catch-meta">${wx}${c.moon ? ' · ' + esc(c.moon.name) : ''}</div>
@@ -573,7 +690,7 @@
     const best = {};
     Store.book().catches.forEach(c => {
       const k = speciesKey(c.species);
-      if (!k || !c.weightG) return;
+      if (!k || !c.weightG || c.weightEst) return;   // only real weighed fish
       if (!best[k] || c.weightG > best[k].weightG) best[k] = c;
     });
     return new Set(Object.values(best).map(c => c.id));
@@ -756,6 +873,7 @@
      7d. FISH COLLECTION (Version 3)
      ========================================================== */
   let openFishId = null;
+  let dexGroup = 'all';   // which section buttons are picked (Version 4)
 
   // All catches grouped by which collection fish they are
   function dexCatches() {
@@ -779,7 +897,7 @@
 
     const groups = $('dexGroups');
     groups.innerHTML = '';
-    Fishdex.GROUPS.forEach(g => {
+    Fishdex.GROUPS.filter(g => dexGroup === 'all' || g === dexGroup).forEach(g => {
       const list = Fishdex.SPECIES.filter(sp => sp.group === g);
       const got = list.filter(sp => byId[sp.id]).length;
       const sec = document.createElement('section');
@@ -787,7 +905,7 @@
       const grid = sec.querySelector('.dex-grid');
       list.forEach(sp => {
         const mine = byId[sp.id] || [];
-        const best = Math.max(0, ...mine.map(c => c.weightG || 0));
+        const best = Math.max(0, ...mine.filter(c => !c.weightEst).map(c => c.weightG || 0));
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'fish-card ' + (mine.length ? 'caught' : 'locked');
@@ -1084,8 +1202,29 @@
     $('redoBtn').onclick = doRedo;
 
     $('catchForm').onsubmit = saveCatch;
-    $('nowBtn').onclick = () => { $('when').value = toInput(new Date()); if (pending.lat != null) loadWeather(); };
-    $('when').onchange = () => { if (pending.lat != null) loadWeather(); else showWeatherPreview(); };
+    $('nowBtn').onclick = () => {
+      $('when').value = toInput(new Date());
+      whenTouched = false;                       // follow the clock again
+      updateWhenSummary();
+      if (pending.lat != null) loadWeather();
+    };
+    $('when').onchange = () => { updateWhenSummary(); if (pending.lat != null) loadWeather(); else showWeatherPreview(); };
+    $('when').oninput = () => { whenTouched = true; updateWhenSummary(); };
+    $('changeWhenBtn').onclick = () => {
+      const hidden = $('whenEdit').classList.toggle('hidden');
+      $('changeWhenBtn').textContent = hidden ? 'Change' : 'Done';
+    };
+
+    // Version 4: drop-down lists + Estimate
+    setupCombos();
+    $('estimateBtn').onclick = estimate;
+    ['wLb', 'wOz', 'wKg'].forEach(id => $(id).addEventListener('input', () => { est.weight = false; showEstimates(); }));
+    $('lengthCm').addEventListener('input', () => { est.length = false; showEstimates(); });
+    document.querySelectorAll('#dexFilter button').forEach(b => b.onclick = () => {
+      dexGroup = b.dataset.g;
+      document.querySelectorAll('#dexFilter button').forEach(x => x.classList.toggle('on', x === b));
+      renderCollection();
+    });
     $('getWeatherBtn').onclick = locateAndLoadWeather;
     $('cancelEditBtn').onclick = () => { resetForm(); showScreen('list'); say('Editing cancelled. Nothing changed.'); };
     $('deleteCatchBtn').onclick = deleteCurrentCatch;
@@ -1138,6 +1277,7 @@
     resetForm();
     renderAll();
     tidyPhotos();
+    maybeAutoLocate();   // Version 4: fill in place + weather by itself
     if (backupDue()) say('💾 Time for a backup. Open Settings to download one.', 'warn');
     else if (activeTrip()) say('Your fishing trip is still running.', 'ok');
     else say('Ready. Everything saves automatically.');

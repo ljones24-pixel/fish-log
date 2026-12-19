@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 3 — fishdex.js   (NEW in Version 3)
+   Fish Log — Version 4 — fishdex.js   (NEW in Version 3)
    Your fish collection: a list of UK fish, each drawn by code.
    Fish you haven't caught show as dark silhouettes; catch one
    and it appears in colour (with your own photo, if you took one).
@@ -149,6 +149,21 @@ const Fishdex = (() => {
   ];
 
   const GROUPS = [LAKE, SEA];
+
+  /* ---------- Body shape numbers for the Estimate button (Version 4) ----------
+     Anglers' formula: weight (g) = K × length (cm)³ ÷ 100
+     K is how "chunky" a fish usually is (carp are chunky, pike are slim).
+     These are typical values, so estimates can easily be 15% out either way. */
+  const CHUNKINESS = {
+    'common-carp': 2.0, 'mirror-carp': 2.1, 'crucian-carp': 2.2, roach: 1.3, rudd: 1.4, bream: 1.6,
+    tench: 1.9, perch: 1.5, pike: .85, zander: .95, chub: 1.5, barbel: 1.15, dace: 1.0, gudgeon: 1.0,
+    bleak: .8, ruffe: 1.4, 'brown-trout': 1.25, 'rainbow-trout': 1.35, grayling: 1.05, salmon: 1.0,
+    eel: .2, catfish: .85, ide: 1.4, minnow: .9,
+    mackerel: .95, bass: 1.3, cod: 1.0, pollock: 1.0, coalfish: .95, whiting: .8, pouting: 1.4,
+    wrasse: 1.6, 'black-bream': 1.7, mullet: 1.2, garfish: .17, gurnard: 1.0, flounder: 1.3,
+    plaice: 1.25, dab: 1.2, dogfish: .45, smoothhound: .5, thornback: .9, conger: .45
+  };
+  SPECIES.forEach(sp => { sp.k = CHUNKINESS[sp.id] || 1.2; });
 
   /* ---------- Matching what you typed to a fish in the list ---------- */
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');

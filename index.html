@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 3
+  Fish Log — Version 4
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
   Version 3 adds: fishing trips, a fish collection, personal bests,
   a map of your catches and a weekly backup reminder.
+  Version 4: tidier Log page, drop-down lists, automatic time/place/weather,
+  weight/length estimate, and section buttons in the collection.
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -73,68 +75,89 @@
             <button type="button" class="btn btn-big btn-float" id="quickSaveBtn">🎣 Save now, add details later</button>
             <button type="button" class="btn btn-ghost" id="removePhotoBtn">Remove photo</button>
           </div>
-          <p class="hint" id="photoHint">Quickest way: snap your fish. The time, place and weather are filled in for you.</p>
+          <p class="hint" id="photoHint">Optional. Snap your fish and save straight away, or fill in the details below.</p>
         </div>
 
-        <!-- Species -->
-        <label class="field-label" for="species">What did you catch? <span class="optional" id="speciesOptional"></span></label>
-        <input class="big-input" id="species" placeholder="e.g. Carp" list="speciesList">
-        <datalist id="speciesList"></datalist>
-        <div class="chips" id="speciesChips"></div>
+        <!-- ===== 1. THE FISH (Version 4: tidier sections) ===== -->
+        <div class="form-section">
+          <h2 class="section-title"><span>1</span>The fish</h2>
+          <label class="field-label" for="species">What did you catch? <span class="optional" id="speciesOptional"></span></label>
+          <div class="combo">
+            <input class="big-input combo-input" id="species" placeholder="Tap to pick, or type…" autocomplete="off" autocapitalize="sentences">
+            <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show list">▾</button>
+            <div class="combo-list hidden" role="listbox"></div>
+          </div>
 
-        <!-- Weight -->
-        <label class="field-label">How heavy? <span class="optional">(optional)</span></label>
-        <div class="weight-row" id="weightLb">
-          <div class="unit-box"><input class="big-input" id="wLb" type="number" inputmode="decimal" min="0" step="1" placeholder="0"><span>lb</span></div>
-          <div class="unit-box"><input class="big-input" id="wOz" type="number" inputmode="decimal" min="0" max="15.9" step="0.1" placeholder="0"><span>oz</span></div>
-        </div>
-        <div class="weight-row hidden" id="weightKg">
-          <div class="unit-box"><input class="big-input" id="wKg" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><span>kg</span></div>
-        </div>
-
-        <!-- Length -->
-        <label class="field-label" for="lengthCm">How long? <span class="optional">(optional)</span></label>
-        <div class="unit-box"><input class="big-input" id="lengthCm" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"><span>cm</span></div>
-
-        <!-- Bait -->
-        <label class="field-label" for="bait">Bait or lure</label>
-        <input class="big-input" id="bait" placeholder="e.g. Sweetcorn">
-        <div class="chips" id="baitChips"></div>
-
-        <!-- Method -->
-        <label class="field-label" for="method">Method <span class="optional">(optional)</span></label>
-        <input class="big-input" id="method" placeholder="e.g. Float, Feeder, Spinning">
-        <div class="chips" id="methodChips"></div>
-
-        <!-- Spot -->
-        <label class="field-label" for="spot">Where? (spot name)</label>
-        <input class="big-input" id="spot" placeholder="e.g. Willow Lake, peg 12">
-        <div class="chips" id="spotChips"></div>
-
-        <!-- When -->
-        <label class="field-label" for="when">When?</label>
-        <div class="when-row">
-          <input class="big-input" id="when" type="datetime-local" required>
-          <button type="button" class="btn btn-ghost" id="nowBtn">Now</button>
+          <div class="size-row">
+            <div class="size-col">
+              <label class="field-label">Weight</label>
+              <div class="weight-row" id="weightLb">
+                <div class="unit-box"><input class="big-input" id="wLb" type="number" inputmode="decimal" min="0" step="1" placeholder="0"><span>lb</span></div>
+                <div class="unit-box"><input class="big-input" id="wOz" type="number" inputmode="decimal" min="0" max="15.9" step="0.1" placeholder="0"><span>oz</span></div>
+              </div>
+              <div class="weight-row hidden" id="weightKg">
+                <div class="unit-box"><input class="big-input" id="wKg" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"><span>kg</span></div>
+              </div>
+            </div>
+            <div class="size-col length-col">
+              <label class="field-label" for="lengthCm">Length</label>
+              <div class="unit-box"><input class="big-input" id="lengthCm" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"><span>cm</span></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-estimate" id="estimateBtn">⚖ Estimate</button>
+          <p class="hint" id="estimateHint">Only measured one? Fill in the length <i>or</i> the weight, then tap Estimate to work out the other.</p>
         </div>
 
-        <!-- Location + weather -->
-        <div class="weather-card" id="weatherCard">
-          <button type="button" class="btn btn-big btn-water" id="getWeatherBtn">📍 Get location &amp; weather</button>
-          <div class="weather-preview" id="weatherPreview">
-            Tap the button to save your location and the weather with this catch.
+        <!-- ===== 2. HOW ===== -->
+        <div class="form-section">
+          <h2 class="section-title"><span>2</span>How you caught it</h2>
+          <label class="field-label" for="bait">Bait or lure</label>
+          <div class="combo">
+            <input class="big-input combo-input" id="bait" placeholder="Tap to pick, or type…" autocomplete="off" autocapitalize="sentences">
+            <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show list">▾</button>
+            <div class="combo-list hidden" role="listbox"></div>
+          </div>
+          <label class="field-label" for="method">Method</label>
+          <div class="combo">
+            <input class="big-input combo-input" id="method" placeholder="Tap to pick, or type…" autocomplete="off" autocapitalize="sentences">
+            <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show list">▾</button>
+            <div class="combo-list hidden" role="listbox"></div>
           </div>
         </div>
 
-        <!-- Released? -->
-        <label class="toggle">
-          <input type="checkbox" id="released" checked>
-          <span>Released back</span>
-        </label>
+        <!-- ===== 3. WHERE & WHEN (filled in automatically) ===== -->
+        <div class="form-section">
+          <h2 class="section-title"><span>3</span>Where &amp; when</h2>
+          <label class="field-label" for="spot">Spot name</label>
+          <div class="combo">
+            <input class="big-input combo-input" id="spot" placeholder="e.g. Willow Lake, peg 12" autocomplete="off" autocapitalize="sentences">
+            <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show list">▾</button>
+            <div class="combo-list hidden" role="listbox"></div>
+          </div>
 
-        <!-- Notes -->
-        <label class="field-label" for="notes">Notes <span class="optional">(optional)</span></label>
-        <textarea class="big-input" id="notes" rows="3" placeholder="Anything useful: water colour, depth, what others caught…"></textarea>
+          <div class="auto-card" id="weatherCard">
+            <div class="auto-title">Filled in for you</div>
+            <div class="auto-when">🕒 <span id="whenSummary">Now</span>
+              <button type="button" class="link-btn" id="changeWhenBtn">Change</button></div>
+            <div class="when-row hidden" id="whenEdit">
+              <input class="big-input" id="when" type="datetime-local" required>
+              <button type="button" class="btn btn-ghost" id="nowBtn">Now</button>
+            </div>
+            <div class="weather-preview" id="weatherPreview"></div>
+            <button type="button" class="btn btn-ghost btn-update" id="getWeatherBtn">📍 Update location &amp; weather</button>
+          </div>
+        </div>
+
+        <!-- ===== 4. MORE (folded away to keep things tidy) ===== -->
+        <details class="form-section more-details" id="moreDetails">
+          <summary>More details <span class="optional">(released, notes)</span></summary>
+          <label class="toggle">
+            <input type="checkbox" id="released" checked>
+            <span>Released back</span>
+          </label>
+          <label class="field-label" for="notes">Notes</label>
+          <textarea class="big-input" id="notes" rows="3" placeholder="Anything useful: water colour, depth, what others caught…"></textarea>
+        </details>
 
         <!-- Buttons -->
         <button type="submit" class="btn btn-big btn-float" id="saveBtn">🎣 Save catch</button>
@@ -166,6 +189,11 @@
     <section class="screen hidden" id="screen-collection">
       <h1>Your collection</h1>
       <div id="dexProgress" class="dex-progress"></div>
+      <div class="segmented dex-filter" id="dexFilter">
+        <button type="button" data-g="all" class="on">All</button>
+        <button type="button" data-g="Lakes &amp; rivers">Lakes &amp; rivers</button>
+        <button type="button" data-g="Sea &amp; coast">Sea &amp; coast</button>
+      </div>
       <div id="fishDetail"></div>
       <div id="dexGroups"></div>
     </section>
@@ -236,7 +264,7 @@
         <button type="button" class="btn btn-big btn-danger" id="eraseAllBtn">Delete everything</button>
       </div>
 
-      <p class="version">Fish Log · Version 3</p>
+      <p class="version">Fish Log · Version 4</p>
     </section>
   </main>
 
@@ -254,6 +282,7 @@
   <script src="photos.js"></script>
   <script src="weather.js"></script>
   <script src="charts.js"></script>
+  <script src="combo.js"></script>
   <script src="fishdex.js"></script>
   <script src="map.js"></script>
   <script src="app.js"></script>

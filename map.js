@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 3 — map.js   (NEW in Version 3)
+   Fish Log — Version 4 — map.js   (NEW in Version 3)
    Shows your catches as orange pins on a map.
    Uses Leaflet (free map code) and OpenStreetMap (free map pictures).
    Both come from the internet, so the map needs signal.

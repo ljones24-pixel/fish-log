@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 3 — style.css
+   Fish Log — Version 4 — style.css
    Look: deep lake water with a bright orange fishing float.
    Phone first: big buttons, big text, nothing over the screen.
    ============================================================ */
@@ -411,6 +411,93 @@ input[type="datetime-local"].big-input { color-scheme: dark; }
 .fish-photo { width: 100%; border-radius: 12px; margin: 6px 0 4px; max-height: 50vh; object-fit: cover; }
 .locked-text { color: var(--reed); font-weight: 700; }
 .fish-detail .btn-ghost { width: 100%; margin-top: 10px; }
+
+/* ============================================================
+   Version 4 additions: tidier Log page
+   ============================================================ */
+
+/* Each numbered part of the form sits in its own card */
+.form-section {
+  background: var(--deep-2); border: 1px solid var(--deep-3); border-radius: var(--radius);
+  padding: 14px 14px 16px; margin-top: 14px;
+}
+.form-section .field-label:first-of-type { margin-top: 8px; }
+.section-title { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; margin: 0; }
+.section-title span {
+  width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--float); color: #2a1004; font-size: .9rem; font-weight: 800; flex-shrink: 0;
+}
+.form-section .big-input { background: var(--deep); }
+
+/* Drop-down lists */
+.combo { position: relative; }
+.combo .combo-input { padding-right: 56px; }
+.combo-toggle {
+  position: absolute; right: 4px; top: 4px; width: 48px; height: 48px;
+  border: 0; background: transparent; color: var(--reed); font-size: 1.3rem; cursor: pointer;
+}
+.combo.open .combo-input { border-color: var(--water); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.combo.open .combo-toggle { transform: rotate(180deg); color: var(--water); }
+.combo-list {
+  max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
+  background: #0b2a31; border: 2px solid var(--water); border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.combo-head {
+  position: sticky; top: 0; z-index: 1; background: #0b2a31;
+  padding: 8px 14px 4px; font-size: .78rem; font-weight: 800; color: var(--water);
+}
+.combo-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px;
+  padding: 6px 14px; border: 0; border-top: 1px solid rgba(26,85,98,.6);
+  background: transparent; color: var(--foam); font: inherit; font-size: 1rem; text-align: left; cursor: pointer;
+}
+.combo-item:active, .combo-item:hover { background: rgba(63,182,196,.15); }
+.combo-item span { flex: 1; }
+.combo-item small { color: var(--float); font-size: .78rem; font-weight: 700; }
+.combo-fish { flex: 0 0 56px !important; }
+.combo-fish svg { width: 56px; height: auto; display: block; }
+.combo-empty { padding: 14px; color: var(--reed); }
+
+/* Weight + length side by side when there's room */
+.size-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.size-col .field-label { margin-top: 16px; }
+@media (max-width: 360px) { .size-row { grid-template-columns: 1fr; } }
+.btn-estimate { width: 100%; margin-top: 12px; }
+.big-input.estimated { border-style: dashed; border-color: var(--float); color: #ffd2bd; }
+#estimateHint { margin: 8px 2px 0; font-size: .85rem; }
+
+/* "Filled in for you" box */
+.auto-card {
+  margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(0,0,0,.18); border: 1px dashed var(--deep-3);
+}
+.auto-title { font-size: .78rem; font-weight: 800; color: var(--water); margin-bottom: 6px; }
+.auto-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+.auto-card .when-row { margin-top: 8px; }
+.auto-line { margin-top: 6px; }
+.auto-line.muted { color: var(--reed); }
+.auto-line.loading { color: var(--water); }
+.auto-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.auto-chips span { background: rgba(63,182,196,.12); border-radius: 999px; padding: 5px 10px; font-size: .88rem; }
+.btn-update { width: 100%; margin-top: 12px; min-height: 48px; font-size: .95rem; }
+.link-btn {
+  background: none; border: 0; color: var(--float); font: inherit; font-weight: 700;
+  text-decoration: underline; cursor: pointer; min-height: 40px; padding: 0 6px;
+}
+
+/* "More details" folded section */
+.more-details summary {
+  cursor: pointer; font-weight: 800; font-size: 1.05rem; min-height: 32px;
+  display: flex; align-items: center; gap: 6px; list-style: none;
+}
+.more-details summary::-webkit-details-marker { display: none; }
+.more-details summary::before { content: '＋'; color: var(--float); font-size: 1.2rem; }
+.more-details[open] summary::before { content: '－'; }
+
+/* Collection section buttons */
+.dex-filter { margin: 10px 0 0; }
+.dex-filter button { font-size: .9rem; }
 
 /* Wider screens (PC): a little more breathing room */
 @media (min-width: 700px) {
