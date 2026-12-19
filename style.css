@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 4 — style.css
+   Fish Log — Version 5 — style.css
    Look: deep lake water with a bright orange fishing float.
    Phone first: big buttons, big text, nothing over the screen.
    ============================================================ */
@@ -498,6 +498,70 @@ input[type="datetime-local"].big-input { color-scheme: dark; }
 /* Collection section buttons */
 .dex-filter { margin: 10px 0 0; }
 .dex-filter button { font-size: .9rem; }
+
+/* ============================================================
+   Version 5 additions: neater, more mysterious
+   ============================================================ */
+
+/* Slightly smaller page titles = less clutter */
+h1 { font-size: 1.45rem; margin: .2rem 0 .7rem; }
+
+/* Smaller, neater photo row */
+.photo-card { padding: 10px 12px; border-width: 1.5px; }
+.photo-row { display: flex; align-items: center; gap: 8px; }
+.photo-label { flex: 1; font-weight: 800; }
+.photo-label small { color: var(--reed); font-weight: 400; }
+.btn-small { min-height: 46px; padding: 8px 14px; font-size: .95rem; border-radius: 12px; }
+.btn-small.btn-float { box-shadow: 0 3px 0 var(--float-dark); }
+.photo-preview img { margin-top: 0; }
+
+/* Trip bar a little more compact */
+.trip-bar .trip-start { min-height: 50px; font-size: 1rem; }
+.trip-bar .hint { font-size: .8rem; }
+
+.muted { color: var(--reed); font-weight: 400; }
+
+/* "Remembered until you save" note under the Save button */
+.draft-note { color: var(--reed); font-size: .85rem; text-align: center; margin: 10px 4px 0; }
+
+/* Delete everything: small and out of the way */
+.erase-wrap { text-align: center; margin: 26px 0 0; }
+.erase-link {
+  background: none; border: 0; color: #c98a87; font: inherit; font-size: .85rem;
+  text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 12px;
+}
+.confirm-box .big-input { margin-top: 4px; }
+
+/* ---------- Mystery fish (not caught yet) ---------- */
+@keyframes mysteryGlow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(178,107,255,.35), 0 0 10px rgba(150,80,255,.18); }
+  50%      { box-shadow: 0 0 0 1px rgba(200,140,255,.6), 0 0 18px rgba(150,80,255,.35); }
+}
+.fish-card.locked, .fish-detail.locked {
+  position: relative; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, #2a2452 0%, #171a3a 55%, #10162e 100%);
+  border-color: rgba(178,107,255,.45);
+  animation: mysteryGlow 3.2s ease-in-out infinite;
+}
+.fish-card.locked .fish-svg, .fish-detail.locked .fish-svg {
+  filter: drop-shadow(0 0 2px rgba(200,140,255,.95)) drop-shadow(0 0 7px rgba(150,80,255,.6));
+}
+.fish-detail.locked .fish-detail-art { background: transparent; }
+.fish-card.locked .fish-name { color: #c9b8f0; }
+.fish-card.locked .fish-sub { color: #8f84b8; }
+.mystery {
+  position: absolute; top: 4px; right: 10px; font-size: 1.4rem; font-weight: 900;
+  color: rgba(200,150,255,.55); text-shadow: 0 0 8px rgba(160,90,255,.7); pointer-events: none;
+}
+.fish-detail.locked .locked-text { color: #c9b8f0; }
+
+/* ---------- Caught fish: a soft shadow so they "lift" off the card ---------- */
+.fish-card.caught .fish-svg, .fish-detail.caught .fish-svg { filter: drop-shadow(0 5px 4px rgba(0,0,0,.35)); }
+.fish-card.caught { background: linear-gradient(160deg, #175560, var(--deep-2)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fish-card.locked, .fish-detail.locked { animation: none; }
+}
 
 /* Wider screens (PC): a little more breathing room */
 @media (min-width: 700px) {

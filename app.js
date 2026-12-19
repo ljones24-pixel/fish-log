@@ -1,8 +1,10 @@
 /* ============================================================
-   Fish Log — Version 4 — app.js
+   Fish Log — Version 5 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 5 adds: neater Log page, A–Z lists, more accurate location, unsaved catch remembered (draft),
+     collection mystery + shading, tidier settings, safer Delete everything (with a safety copy).
    Version 4 adds: tidier Log page, drop-down lists, automatic time/place/weather, Estimate button,
      collection section buttons.
    Version 3 adds: fishing trips, fish collection, personal bests, map, backup reminder.
@@ -152,19 +154,21 @@
     const item = sp => ({ value: sp.name, label: sp.name,
       note: caught.has(sp.id) ? 'caught' : '',
       icon: `<span class="combo-fish">${Fishdex.drawFish(sp, !caught.has(sp.id))}</span>` });
-    const recent = mostUsed('species', 5).filter(n => matches(n, q)).map(n => ({ value: n, label: n, note: 'recent' }));
+    const az = (a, b) => a.label.localeCompare(b.label);   // A–Z order (Version 5)
+    const recent = mostUsed('species', 5).filter(n => matches(n, q)).map(n => ({ value: n, label: n, note: 'recent' })).sort(az);
     const allNames = [...Fishdex.SPECIES.map(sp => sp.name), ...recent.map(r => r.value)];
     return typedLast(q, allNames, [
       { title: 'Your recent fish', items: recent },
-      ...Fishdex.GROUPS.map(g => ({ title: g, items: Fishdex.SPECIES.filter(sp => sp.group === g && fits(sp)).map(item) }))
+      ...Fishdex.GROUPS.map(g => ({ title: g, items: Fishdex.SPECIES.filter(sp => sp.group === g && fits(sp)).map(item).sort(az) }))
     ]);
   }
 
   // Simple lists: things you've used, then common suggestions
   function simpleSource(field, common) {
     return q => {
-      const used = mostUsed(field, 6).filter(v => matches(v, q));
-      const rest = common.filter(v => matches(v, q) && !used.some(u => u.toLowerCase() === v.toLowerCase()));
+      const used = mostUsed(field, 6).filter(v => matches(v, q)).sort((a, b) => a.localeCompare(b));
+      const rest = common.filter(v => matches(v, q) && !used.some(u => u.toLowerCase() === v.toLowerCase()))
+        .sort((a, b) => a.localeCompare(b));   // A–Z order (Version 5)
       return typedLast(q, [...used, ...common], [
         { title: 'You use', items: used.map(v => ({ value: v, label: v })) },
         { title: 'Ideas', items: rest.map(v => ({ value: v, label: v })) }
@@ -173,7 +177,7 @@
   }
 
   function spotSource(q) {
-    const spots = Store.book().spots.map(s => s.name).filter(n => matches(n, q));
+    const spots = Store.book().spots.map(s => s.name).filter(n => matches(n, q)).sort((a, b) => a.localeCompare(b));
     return typedLast(q, Store.book().spots.map(s => s.name), [
       { title: 'Your spots', items: spots.map(n => ({ value: n, label: n })) }
     ]);
@@ -258,18 +262,19 @@
   }
 
   // Empty the form, ready for a new catch
-  function resetForm() {
+  function resetForm(keepDraft = false) {
+    if (!keepDraft) clearDraft();
     $('catchForm').reset();
     $('editId').value = '';
     $('when').value = toInput(new Date());
     whenTouched = false;
     $('whenEdit').classList.add('hidden');
-    $('changeWhenBtn').textContent = 'Change';
+    $('changeWhenBtn').textContent = 'Change time';
     $('released').checked = true;
     pending = { lat: null, lon: null, weather: null, photoId: null };
     // Still at the same place? Reuse the location from the last 20 minutes
     if (lastFix && Date.now() - lastFix.t < 20 * 60000) {
-      pending.lat = lastFix.lat; pending.lon = lastFix.lon;
+      pending.lat = lastFix.lat; pending.lon = lastFix.lon; pending.acc = lastFix.acc;
       pending.weather = lastFix.weather;
     }
     est = { weight: false, length: false };
@@ -321,7 +326,8 @@
     const w = pending.weather;
     const when = $('when').value || new Date();
     const m = Weather.moon(when);
-    const place = pending.lat != null ? '📍 Location saved ✓' : '📍 No location yet';
+    const place = pending.lat == null ? '📍 No location yet'
+      : pending.acc ? `📍 Location saved ✓ <span class="muted">(accurate to about ${pending.acc} m)</span>` : '📍 Location saved ✓';
     if (!w) {
       p.innerHTML = `<div class="auto-line">${place}</div>
         <div class="auto-line muted">🌦 No weather yet${pending.lat != null ? '' : '. Tap “Update” below to try again'}</div>
@@ -348,8 +354,8 @@
     showWeatherPreview('Finding your location…');
     try {
       const loc = await Weather.getLocation();
-      pending.lat = loc.lat; pending.lon = loc.lon;
-      lastFix = { lat: loc.lat, lon: loc.lon, weather: null, t: Date.now() };
+      pending.lat = loc.lat; pending.lon = loc.lon; pending.acc = loc.acc;
+      lastFix = { lat: loc.lat, lon: loc.lon, acc: loc.acc, weather: null, t: Date.now() };
       await loadWeather(quiet);
     } catch (e) {
       showWeatherPreview();
@@ -374,6 +380,54 @@
       if (quiet !== true) say(Weather.friendly(e), 'warn');
     }
     showWeatherPreview();
+    saveDraft();
+  }
+
+  /* ---------- Unsaved catch is remembered (Version 5) ----------
+     If you close the app before tapping Save, what you typed is kept
+     and comes back next time. Saving or "Clear form" removes it. */
+  const DRAFT_KEY = 'fishlog.draft';
+  const FIELDS = ['species', 'wLb', 'wOz', 'wKg', 'lengthCm', 'bait', 'method', 'spot', 'notes', 'when'];
+  let draftTimer;
+
+  function readDraft() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { return null; } }
+
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      if ($('editId').value) return;              // only for new catches
+      const f = Object.fromEntries(FIELDS.map(k => [k, $(k).value]));
+      const hasSomething = ['species', 'wLb', 'wOz', 'wKg', 'lengthCm', 'bait', 'method', 'notes'].some(k => f[k].trim()) || pending.photoId;
+      try {
+        if (!hasSomething) { localStorage.removeItem(DRAFT_KEY); }
+        else localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, released: $('released').checked, pending, est, whenTouched, t: Date.now() }));
+      } catch {}
+      showDraftNote();
+    }, 300);
+  }
+
+  function clearDraft() {
+    clearTimeout(draftTimer);
+    try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    showDraftNote();
+  }
+
+  function showDraftNote() {
+    $('draftNote').classList.toggle('hidden', !readDraft() || !!$('editId').value);
+  }
+
+  // Put a remembered catch back into the form (when the app opens)
+  function restoreDraft() {
+    const d = readDraft();
+    if (!d || Date.now() - d.t > 3 * DAY) { clearDraft(); return false; }
+    FIELDS.forEach(k => { if (d.f[k] != null) $(k).value = d.f[k]; });
+    $('released').checked = d.released !== false;
+    whenTouched = !!d.whenTouched;
+    if (!whenTouched) $('when').value = toInput(new Date());
+    pending = Object.assign({ lat: null, lon: null, weather: null, photoId: null }, d.pending);
+    est = d.est || { weight: false, length: false };
+    showEstimates(); showPhoto(); updateWhenSummary(); showWeatherPreview(); showDraftNote();
+    return true;
   }
 
   /* ---------- Photos (Version 2) ---------- */
@@ -383,9 +437,9 @@
     const has = !!pending.photoId;
     $('photoButtons').classList.toggle('hidden', has);
     $('photoPreview').classList.toggle('hidden', !has);
-    $('photoHint').classList.toggle('hidden', has);
     $('speciesOptional').textContent = has ? '(you can add this later)' : '';
     $('quickSaveBtn').classList.toggle('hidden', !!$('editId').value);
+    saveDraft();
     if (has) {
       const id = pending.photoId;
       const u = await Photos.url(id, 'full');
@@ -464,7 +518,7 @@
       time: new Date(whenVal).toISOString(),
       released: $('released').checked,
       notes: $('notes').value.trim(),
-      lat: pending.lat, lon: pending.lon,
+      lat: pending.lat, lon: pending.lon, locAcc: pending.acc || null,
       weather: pending.weather,
       moon: Weather.moon(whenVal),
       photoId: pending.photoId
@@ -748,7 +802,7 @@
     if (!t) {
       bar.className = 'trip-bar';
       bar.innerHTML = `<button type="button" class="btn btn-ghost trip-start" id="startTripBtn">▶ Start a fishing trip</button>
-        <p class="hint">Tap when you start fishing. It counts the time you fish, even if you catch nothing, so your stats are fairer.</p>`;
+        <p class="hint">Fishing now? Start a trip and the app times how long you fish, so your stats show your best times, even on days you catch nothing.</p>`;
       $('startTripBtn').onclick = startTrip;
       return;
     }
@@ -909,7 +963,7 @@
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'fish-card ' + (mine.length ? 'caught' : 'locked');
-        card.innerHTML = `${Fishdex.drawFish(sp, !mine.length)}
+        card.innerHTML = `${mine.length ? '' : '<span class="mystery" aria-hidden="true">?</span>'}${Fishdex.drawFish(sp, !mine.length)}
           <span class="fish-name">${esc(sp.name)}</span>
           <span class="fish-sub">${mine.length ? `Caught ${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''}` : 'Not caught yet'}</span>`;
         card.onclick = () => showFishDetail(sp.id);
@@ -998,18 +1052,26 @@
   /* ==========================================================
      8. "ARE YOU SURE?" THREE TIMES (inside the page, no pop-ups)
      ========================================================== */
-  function confirmThree(messages, finalButton, onConfirm) {
+  /* typeWord (Version 5, optional): on the last check you must type this word
+     before the final button works — for the very biggest deletes. */
+  function confirmThree(messages, finalButton, onConfirm, typeWord) {
     const area = $('confirmArea');
     let step = 0;
     const draw = () => {
+      const last = step === 2;
       area.innerHTML = `<div class="confirm-box">
           <div class="confirm-step">CHECK ${step + 1} OF 3</div>
           <div class="confirm-msg">${messages[step]}</div>
+          ${last && typeWord ? `<label class="field-label" for="confirmWord">Type <b>${typeWord}</b> to confirm</label>
+            <input class="big-input" id="confirmWord" autocomplete="off" autocapitalize="characters">` : ''}
           <div class="confirm-actions">
             <button type="button" class="btn btn-ghost" id="confirmNo">No, keep it</button>
-            <button type="button" class="btn btn-danger ${step === 2 ? 'solid' : ''}" id="confirmYes">${step === 2 ? finalButton : 'Yes, continue'}</button>
+            <button type="button" class="btn btn-danger ${last ? 'solid' : ''}" id="confirmYes" ${last && typeWord ? 'disabled' : ''}>${last ? finalButton : 'Yes, continue'}</button>
           </div></div>`;
       $('confirmNo').onclick = () => { area.innerHTML = ''; say('Cancelled. Nothing was deleted.'); };
+      if (last && typeWord) $('confirmWord').oninput = e => {
+        $('confirmYes').disabled = e.target.value.trim().toUpperCase() !== typeWord;
+      };
       $('confirmYes').onclick = () => {
         if (step < 2) { step++; draw(); }
         else { area.innerHTML = ''; onConfirm(); }
@@ -1060,7 +1122,7 @@
       const row = document.createElement('div');
       row.className = 'book-item';
       const date = new Date(bk.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-      row.innerHTML = `<div class="book-title">${date}<small>${count} catches</small></div>`;
+      row.innerHTML = `<div class="book-title">${bk.label ? esc(bk.label) : date}<small>${bk.label ? date + ' · ' : ''}${count} catches</small></div>`;
       const x = document.createElement('button');
       x.type = 'button'; x.className = 'small-btn'; x.textContent = 'Restore';
       x.onclick = () => restoreBackup(bk.data, `the backup from ${date}`);
@@ -1110,8 +1172,9 @@
     confirmThree([
       `Delete the logbook “${esc(book.name)}”?`,
       `Are you sure? Its ${n} ${n === 1 ? 'catch' : 'catches'} will be deleted too.`,
-      'Last check. You can press Undo straight after, but not once you close the app.'
+      'Last check. If you change your mind later, restore it from “Daily copies on this phone” below.'
     ], 'Delete logbook', () => {
+      Store.safetyCopy(`Before deleting “${book.name}”`);   // Version 5: easy to get back
       change(`Deleted logbook ${book.name}`, d => {
         d.books = d.books.filter(b => b.id !== book.id);
         if (d.currentBookId === book.id) d.currentBookId = d.books[0].id;
@@ -1145,16 +1208,17 @@
     confirmThree([
       'Delete everything on this phone?',
       `Are you sure? That's ${Store.data.books.length} logbook(s) and ${total} catches.`,
-      "Last check. You can press Undo straight after, but not once you close the app. Have you downloaded a backup?"
+      'Last check. A safety copy will be kept in “Daily copies on this phone”, so you can get it all back.'
     ], 'Delete everything', () => {
+      Store.safetyCopy('Before “Delete everything”');       // Version 5: easy to get back
       const fresh = Store.blankData();
       fresh.settings = Store.data.settings;
       change('Deleted everything', d => {
         Object.keys(d).forEach(k => delete d[k]);
         Object.assign(d, fresh);
-      }, 'Everything deleted. Changed your mind?');
+      }, 'Everything deleted. Changed your mind? Tap Undo, or Restore the safety copy in Settings.');
       resetForm();
-    });
+    }, 'DELETE');
   }
 
   // All photo ids used by some data (a set)
@@ -1167,6 +1231,8 @@
   // Photos still needed: current catches + daily backups (everything else is deleted)
   function tidyPhotos() {
     const keep = photoIdsIn(Store.data);
+    const draft = readDraft();
+    if (draft && draft.pending && draft.pending.photoId) keep.add(draft.pending.photoId);   // unsaved photo
     Store.getAutoBackups().forEach(bk => {
       try { photoIdsIn(JSON.parse(bk.data)).forEach(id => keep.add(id)); } catch {}
     });
@@ -1212,8 +1278,13 @@
     $('when').oninput = () => { whenTouched = true; updateWhenSummary(); };
     $('changeWhenBtn').onclick = () => {
       const hidden = $('whenEdit').classList.toggle('hidden');
-      $('changeWhenBtn').textContent = hidden ? 'Change' : 'Done';
+      $('changeWhenBtn').textContent = hidden ? 'Change time' : 'Close';
     };
+
+    // Version 5: remember what's typed (saved as a draft) + Clear form
+    $('catchForm').addEventListener('input', saveDraft);
+    $('catchForm').addEventListener('change', saveDraft);
+    $('clearFormBtn').onclick = () => { resetForm(); say('Form cleared.'); };
 
     // Version 4: drop-down lists + Estimate
     setupCombos();
@@ -1274,11 +1345,13 @@
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); }
     });
 
-    resetForm();
+    resetForm(true);
     renderAll();
+    const hadDraft = restoreDraft();   // Version 5: bring back an unsaved catch
     tidyPhotos();
     maybeAutoLocate();   // Version 4: fill in place + weather by itself
-    if (backupDue()) say('💾 Time for a backup. Open Settings to download one.', 'warn');
+    if (hadDraft) say('We kept the catch you hadn’t saved yet ✓', 'ok');
+    else if (backupDue()) say('💾 Time for a backup. Open Settings to download one.', 'warn');
     else if (activeTrip()) say('Your fishing trip is still running.', 'ok');
     else say('Ready. Everything saves automatically.');
 

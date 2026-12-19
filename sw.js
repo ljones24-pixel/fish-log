@@ -1,12 +1,12 @@
 /* ============================================================
-   Fish Log — Version 4 — sw.js (service worker)
+   Fish Log — Version 5 — sw.js (service worker)
    Lets the app open without internet and be installed.
    Strategy: try the internet first (so you always get the newest
    version), fall back to the saved copy when offline.
    Weather requests are never saved here.
    ============================================================ */
 
-const CACHE = 'fishlog-v4';
+const CACHE = 'fishlog-v5';
 const FILES = [
   './', './index.html', './style.css', './manifest.json',
   './storage.js', './photos.js', './weather.js', './charts.js', './combo.js', './fishdex.js', './map.js', './app.js',

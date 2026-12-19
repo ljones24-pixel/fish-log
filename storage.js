@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 4 — storage.js
+   Fish Log — Version 5 — storage.js
    Saving, loading, undo/redo and backups.
    Everything is stored on the phone itself (localStorage).
    Nothing is sent to the internet.
@@ -115,14 +115,32 @@ const Store = (() => {
     try {
       const today = new Date().toISOString().slice(0, 10);
       const list = getAutoBackups();
-      if (list.length && list[0].date === today) {
-        list[0].data = JSON.stringify(data);      // update today's copy
-      } else {
-        list.unshift({ date: today, data: JSON.stringify(data) });
-      }
-      localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, MAX_AUTO_BACKUPS)));
+      const i = list.findIndex(b => b.date === today && !b.label);
+      if (i >= 0) list[i].data = JSON.stringify(data);      // update today's copy
+      else list.unshift({ date: today, data: JSON.stringify(data) });
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(trimBackups(list)));
     } catch (e) {
       console.warn('Daily backup skipped (phone storage may be full)', e);
+    }
+  }
+
+  // Keeps the 7 newest daily copies + the 3 newest safety copies
+  function trimBackups(list) {
+    let daily = 0, safety = 0;
+    return list.filter(b => b.label ? ++safety <= 3 : ++daily <= MAX_AUTO_BACKUPS);
+  }
+
+  /* Version 5: a labelled copy made just before a big delete,
+     so it can be brought back from Settings → Daily copies. */
+  function safetyCopy(label) {
+    try {
+      const list = getAutoBackups();
+      list.unshift({ date: new Date().toISOString().slice(0, 10), label, data: JSON.stringify(data) });
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(trimBackups(list)));
+      return true;
+    } catch (e) {
+      console.warn('Safety copy skipped (phone storage may be full)', e);
+      return false;
     }
   }
 
@@ -153,7 +171,7 @@ const Store = (() => {
   }
 
   return {
-    load, change, undo, redo, restore, downloadBackup, dailyBackup, getAutoBackups,
+    load, change, undo, redo, restore, downloadBackup, dailyBackup, getAutoBackups, safetyCopy,
     blankData, blankBook, newId,
     get data() { return data; },
     canUndo: () => undoStack.length > 0,

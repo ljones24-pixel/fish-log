@@ -1,8 +1,10 @@
 /* ============================================================
-   Fish Log — Version 4 — fishdex.js   (NEW in Version 3)
+   Fish Log — Version 5 — fishdex.js   (NEW in Version 3)
    Your fish collection: a list of UK fish, each drawn by code.
    Fish you haven't caught show as dark silhouettes; catch one
    and it appears in colour (with your own photo, if you took one).
+   Version 5: caught fish get soft shading (light on top, darker
+   underneath) so they look rounder; the glow on mystery fish is in style.css.
    ============================================================ */
 
 const Fishdex = (() => {
@@ -184,6 +186,16 @@ const Fishdex = (() => {
     const defs = locked ? '' :
       `<defs><linearGradient id="${uid}g" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="${L.back}"/><stop offset=".5" stop-color="${L.body}"/><stop offset="1" stop-color="${L.belly || L.body}"/>
+      </linearGradient>
+      <linearGradient id="${uid}sh" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/>
+        <stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/>
+      </linearGradient>
+      <radialGradient id="${uid}hl" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="${uid}fn" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".22"/>
       </linearGradient></defs>`;
     const fill = locked ? sil : `url(#${uid}g)`;
     let inner = '';
@@ -257,6 +269,8 @@ const Fishdex = (() => {
       C${xp + 34},${cy - ht} ${x1 - 22},${cy - pd * 1.6} ${x1},${cy - pd} L${x1},${cy + pd}
       C${x1 - 22},${cy + pd * 1.6} ${xp + 34},${cy + hb} ${xp},${cy + hb}
       C${xp - 26},${cy + hb} ${x0 + noseC},${cy + hb * .7} ${x0},${cy} Z`;
+    // Fins get a thin dark edge when caught (looks less flat)
+    if (!locked) fins = `<g stroke="rgba(0,0,0,.28)" stroke-width=".8" stroke-linejoin="round">${fins}</g>`;
     let svg = fins + `<path d="${body}" fill="${fill}"/>`;
 
     // Beak (garfish)
@@ -265,7 +279,11 @@ const Fishdex = (() => {
     if (locked) return svg;
 
     // --- Pattern (only on caught fish), kept inside the body ---
-    svg += `<clipPath id="${uid}c"><path d="${body}"/></clipPath><g clip-path="url(#${uid}c)">${pattern(L, x0, x1, xp, cy, ht, uid)}</g>`;
+    svg += `<clipPath id="${uid}c"><path d="${body}"/></clipPath><g clip-path="url(#${uid}c)">${pattern(L, x0, x1, xp, cy, ht, uid)}
+      <rect x="0" y="-12" width="200" height="124" fill="url(#${uid}sh)"/>
+      <ellipse cx="${xp - 6}" cy="${cy - ht * .5}" rx="${(x1 - x0) * .3}" ry="${Math.max(ht * .26, 4)}" fill="url(#${uid}hl)"/>
+    </g>
+    <path d="${body}" fill="none" stroke="rgba(0,0,0,.32)" stroke-width="1.2"/>`;
 
     // --- Details: pectoral fin, gill, eye, mouth, whiskers ---
     if (!L.wings) svg += `<path d="M${x0 + 30},${cy + 4} Q${x0 + 44},${cy + 8} ${x0 + 46},${cy + 16} Q${x0 + 36},${cy + 14} ${x0 + 30},${cy + 8} Z" fill="${L.fin}" opacity=".85"/>`;
@@ -377,7 +395,10 @@ const Fishdex = (() => {
     s += `<clipPath id="${uid}c"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g clip-path="url(#${uid}c)">`;
     if (L.pattern === 'orange') for (let i = 0; i < 16; i++) s += `<circle cx="${cx - rx + 22 + rnd() * rx * 1.6}" cy="${cy - ry + 6 + rnd() * ry * 1.7}" r="${2.6 + rnd() * 1.6}" fill="#e8742c"/>`;
     for (let i = 0; i < 50; i++) s += `<circle cx="${cx - rx + rnd() * rx * 2}" cy="${cy - ry + rnd() * ry * 2}" r="${.8 + rnd() * 1.3}" fill="${rnd() > .5 ? 'rgba(0,0,0,.2)' : 'rgba(255,255,230,.18)'}"/>`;
-    s += `<path d="M${cx - rx + 26},${cy} Q${cx},${cy - 4} ${cx + rx},${cy}" stroke="rgba(0,0,0,.25)" stroke-width="1.3" fill="none"/></g>`;
+    s += `<path d="M${cx - rx + 26},${cy} Q${cx},${cy - 4} ${cx + rx},${cy}" stroke="rgba(0,0,0,.25)" stroke-width="1.3" fill="none"/>
+      <rect x="0" y="-12" width="200" height="124" fill="url(#${uid}sh)"/>
+      <ellipse cx="${cx - 10}" cy="${cy - ry * .4}" rx="${rx * .6}" ry="${ry * .45}" fill="url(#${uid}hl)"/></g>
+      <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/>`;
     s += `<circle cx="${cx - rx + 18}" cy="${cy - 9}" r="3.6" fill="#e9e2c8"/><circle cx="${cx - rx + 18}" cy="${cy - 9}" r="2" fill="#111"/>
           <circle cx="${cx - rx + 24}" cy="${cy - 2}" r="3.6" fill="#e9e2c8"/><circle cx="${cx - rx + 24}" cy="${cy - 2}" r="2" fill="#111"/>
           <path d="M${cx - rx + 6},${cy + 6} q4,3 8,0" stroke="rgba(0,0,0,.45)" stroke-width="1.4" fill="none"/>`;
@@ -392,7 +413,9 @@ const Fishdex = (() => {
     const rnd = seedRandom(L.body);
     s += `<clipPath id="${uid}c"><path d="${body}"/></clipPath><g clip-path="url(#${uid}c)">`;
     for (let i = 0; i < 46; i++) s += `<circle cx="${24 + rnd() * 120}" cy="${14 + rnd() * 72}" r="${1 + rnd() * 2}" fill="${rnd() > .4 ? 'rgba(0,0,0,.22)' : 'rgba(255,240,200,.4)'}"/>`;
-    s += `</g>`;
+    s += `<rect x="0" y="-12" width="200" height="124" fill="url(#${uid}sh)"/>
+      <ellipse cx="80" cy="36" rx="40" ry="16" fill="url(#${uid}hl)"/></g>
+      <path d="${body}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/>`;
     for (let i = 0; i < 9; i++) s += `<path d="M${70 + i * 13},50 l2,-3 l2,3 Z" fill="#efe4c8"/>`;
     s += `<circle cx="48" cy="44" r="3" fill="#e9e2c8"/><circle cx="48" cy="44" r="1.6" fill="#111"/>
           <circle cx="48" cy="56" r="3" fill="#e9e2c8"/><circle cx="48" cy="56" r="1.6" fill="#111"/>`;
@@ -407,7 +430,9 @@ const Fishdex = (() => {
              <path d="${line}" stroke="${fill}" stroke-width="${w}" fill="none" stroke-linecap="round"/>
              <ellipse cx="24" cy="51" rx="${w * .9}" ry="${w * .62}" fill="${fill}"/>`;
     if (locked) return s;
-    s += `<path d="M34,49 Q38,53 34,57" stroke="rgba(0,0,0,.3)" stroke-width="1.3" fill="none"/>
+    s += `<path d="${line}" transform="translate(0,${-w * .25})" stroke="rgba(255,255,255,.22)" stroke-width="${w * .3}" fill="none" stroke-linecap="round"/>
+          <path d="${line}" transform="translate(0,${w * .3})" stroke="rgba(0,0,0,.22)" stroke-width="${w * .25}" fill="none" stroke-linecap="round"/>
+          <path d="M34,49 Q38,53 34,57" stroke="rgba(0,0,0,.3)" stroke-width="1.3" fill="none"/>
           <circle cx="20" cy="48" r="3" fill="#e9e2c8"/><circle cx="20" cy="48" r="1.7" fill="#111"/>
           <path d="M${14},53 q4,2 8,0" stroke="rgba(0,0,0,.45)" stroke-width="1.3" fill="none"/>`;
     return s;

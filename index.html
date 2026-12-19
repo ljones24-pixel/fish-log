@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 4
+  Fish Log — Version 5
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
@@ -8,6 +8,9 @@
   a map of your catches and a weekly backup reminder.
   Version 4: tidier Log page, drop-down lists, automatic time/place/weather,
   weight/length estimate, and section buttons in the collection.
+  Version 5: neater Log page, A–Z lists, more accurate location, unsaved
+  catches remembered, mysterious collection with shaded fish, tidier settings
+  and a much safer "Delete everything".
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -60,13 +63,14 @@
       <form id="catchForm" autocomplete="off">
         <input type="hidden" id="editId">
 
-        <!-- Photo (NEW in Version 2): snap it, and time, place and weather fill in -->
+        <!-- Photo (Version 2; made smaller and neater in Version 5) -->
         <div class="photo-card" id="photoCard">
-          <div class="photo-buttons" id="photoButtons">
-            <label class="btn btn-big btn-float file-btn">📸 Take photo
+          <div class="photo-row" id="photoButtons">
+            <span class="photo-label">Photo <small>(optional)</small></span>
+            <label class="btn btn-small btn-float file-btn">📸 Camera
               <input type="file" id="photoCamera" accept="image/*" capture="environment">
             </label>
-            <label class="btn btn-big btn-ghost file-btn">🖼 Choose photo
+            <label class="btn btn-small btn-ghost file-btn">🖼 Gallery
               <input type="file" id="photoGallery" accept="image/*">
             </label>
           </div>
@@ -75,7 +79,6 @@
             <button type="button" class="btn btn-big btn-float" id="quickSaveBtn">🎣 Save now, add details later</button>
             <button type="button" class="btn btn-ghost" id="removePhotoBtn">Remove photo</button>
           </div>
-          <p class="hint" id="photoHint">Optional. Snap your fish and save straight away, or fill in the details below.</p>
         </div>
 
         <!-- ===== 1. THE FISH (Version 4: tidier sections) ===== -->
@@ -138,13 +141,13 @@
           <div class="auto-card" id="weatherCard">
             <div class="auto-title">Filled in for you</div>
             <div class="auto-when">🕒 <span id="whenSummary">Now</span>
-              <button type="button" class="link-btn" id="changeWhenBtn">Change</button></div>
+              <button type="button" class="link-btn" id="changeWhenBtn">Change time</button></div>
             <div class="when-row hidden" id="whenEdit">
               <input class="big-input" id="when" type="datetime-local" required>
               <button type="button" class="btn btn-ghost" id="nowBtn">Now</button>
             </div>
             <div class="weather-preview" id="weatherPreview"></div>
-            <button type="button" class="btn btn-ghost btn-update" id="getWeatherBtn">📍 Update location &amp; weather</button>
+            <button type="button" class="btn btn-ghost btn-update" id="getWeatherBtn">📍 Update location</button>
           </div>
         </div>
 
@@ -161,6 +164,9 @@
 
         <!-- Buttons -->
         <button type="submit" class="btn btn-big btn-float" id="saveBtn">🎣 Save catch</button>
+        <!-- Version 5: what you type is remembered even if you close the app before saving -->
+        <p class="draft-note" id="draftNote">Not saved yet? No problem: what you've typed is remembered until you save.
+          <button type="button" class="link-btn" id="clearFormBtn">Clear form</button></p>
         <div class="edit-actions hidden" id="editActions">
           <button type="button" class="btn btn-big btn-ghost" id="cancelEditBtn">Cancel editing</button>
           <button type="button" class="btn btn-big btn-danger" id="deleteCatchBtn">Delete this catch</button>
@@ -221,17 +227,6 @@
       <!-- Weekly backup reminder (Version 3) -->
       <div id="backupReminder"></div>
 
-      <!-- Logbooks (multiple projects) -->
-      <div class="panel">
-        <h2>Logbooks</h2>
-        <p class="hint">Keep separate logs, for example one for you and one for a friend, or one per lake.</p>
-        <div id="bookList" class="book-list"></div>
-        <div class="when-row">
-          <input class="big-input" id="newBookName" placeholder="New logbook name">
-          <button type="button" class="btn btn-water" id="addBookBtn">Add</button>
-        </div>
-      </div>
-
       <!-- Units -->
       <div class="panel">
         <h2>Units</h2>
@@ -241,30 +236,38 @@
         </div>
       </div>
 
-      <!-- Backups -->
+      <!-- Backups (explained more simply in Version 5) -->
       <div class="panel">
         <h2>Backups</h2>
-        <p class="hint">Your catches are saved on this phone automatically. Download a backup now and then, in case you lose or change your phone. Backup files include your photos, so they can be large.</p>
+        <p class="hint">Every catch saves on this phone by itself. A <b>backup file</b> is a copy you keep somewhere else (email or Google Drive), so you don't lose everything if your phone breaks or gets lost.</p>
         <button type="button" class="btn btn-big btn-water" id="downloadBackupBtn">⬇ Download backup file</button>
         <label class="btn btn-big btn-ghost file-btn">
           ⬆ Restore from backup file
           <input type="file" id="restoreFile" accept=".json,application/json">
         </label>
-        <h3>Automatic daily backups</h3>
+        <h3>Daily copies on this phone</h3>
+        <p class="hint">Once a day the app keeps a copy of your log, for the last 7 days. If something goes wrong, tap <b>Restore</b> to go back to that day.</p>
         <div id="autoBackups" class="book-list"></div>
       </div>
 
-      <!-- The "are you sure?" x3 box appears here, inside the page -->
-      <div id="confirmArea"></div>
-
-      <!-- Danger zone -->
-      <div class="panel danger-panel">
-        <h2>Start again</h2>
-        <p class="hint">Deletes every logbook and catch on this phone. Download a backup first.</p>
-        <button type="button" class="btn btn-big btn-danger" id="eraseAllBtn">Delete everything</button>
+      <!-- Logbooks (multiple projects) — explained more simply in Version 5 -->
+      <div class="panel">
+        <h2>Separate logbooks</h2>
+        <p class="hint">Most people only need one. Make another if you want a separate log, for example one for a friend who uses your phone.</p>
+        <div id="bookList" class="book-list"></div>
+        <div class="when-row">
+          <input class="big-input" id="newBookName" placeholder="New logbook name">
+          <button type="button" class="btn btn-water" id="addBookBtn">Add</button>
+        </div>
       </div>
 
-      <p class="version">Fish Log · Version 4</p>
+      <!-- The "are you sure?" checks appear here, inside the page -->
+      <div id="confirmArea"></div>
+
+      <!-- Delete everything: small and tucked away (Version 5) -->
+      <p class="erase-wrap"><button type="button" class="erase-link" id="eraseAllBtn">Delete everything…</button></p>
+
+      <p class="version">Fish Log · Version 5</p>
     </section>
   </main>
 

@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 4 — weather.js
+   Fish Log — Version 5 — weather.js
    Gets your location, the weather, moon phase and time of day.
    Weather comes from Open-Meteo (free, no account or key needed).
    ============================================================ */
@@ -7,14 +7,30 @@
 const Weather = (() => {
 
   // ---------- Location ----------
+  /* Version 5: more accurate. The phone's first answer is often rough
+     (from Wi-Fi or mobile masts), so we keep listening for up to 10 seconds
+     and keep the most accurate answer. We stop early once it's within 25 m. */
   function getLocation() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) return reject(new Error('no-gps'));
-      navigator.geolocation.getCurrentPosition(
-        pos => resolve({ lat: round(pos.coords.latitude, 5), lon: round(pos.coords.longitude, 5) }),
-        err => reject(new Error(err.code === 1 ? 'gps-denied' : 'gps-failed')),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+      let best = null, finished = false, watchId = null;
+      const finish = err => {
+        if (finished) return;
+        finished = true;
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        clearTimeout(timer);
+        if (best) resolve(best); else reject(err || new Error('gps-failed'));
+      };
+      watchId = navigator.geolocation.watchPosition(
+        pos => {
+          const p = { lat: round(pos.coords.latitude, 5), lon: round(pos.coords.longitude, 5), acc: Math.round(pos.coords.accuracy || 0) };
+          if (!best || p.acc < best.acc) best = p;
+          if (p.acc <= 25) finish();
+        },
+        err => { if (err.code === 1) finish(new Error('gps-denied')); },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
+      const timer = setTimeout(() => finish(new Error('gps-failed')), 10000);
     });
   }
 
