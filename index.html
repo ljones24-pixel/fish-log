@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 7
+  Fish Log — Version 8
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
@@ -17,6 +17,9 @@
   Version 7: looks and feels like an app — line icons, a centre Log button,
   compact iPhone-style form rows, much less text, smooth animations,
   a "Saved!" highlight, and more ways to sort the collection.
+  Version 8: score and streak sit quietly in the top bar; "Collection" is now
+  "Species" and looks like a field guide (Latin names, calmer look); subtle
+  movement (fish reveal, weather fade-in, live trip clock, score count-up).
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -47,6 +50,11 @@
           <div class="brand-name">Fish Log</div>
           <div class="book-name" id="bookName">My logbook</div>
         </div>
+      </div>
+      <!-- Score + weekly streak, small and quiet (Version 8). Tap for a short explanation. -->
+      <div class="top-stats">
+        <button type="button" class="top-stat" id="topScore" aria-label="Score">★ <span>0</span></button>
+        <button type="button" class="top-stat" id="topStreak" aria-label="Weekly streak">🔥 <span>0</span></button>
       </div>
       <div class="undo-redo">
         <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -199,7 +207,7 @@
 
     <!-- ===== SCREEN: FISH COLLECTION (NEW in Version 3) ===== -->
     <section class="screen hidden" id="screen-collection">
-      <h1>Collection</h1>
+      <h1>Species</h1>
       <!-- Score, fish found and weekly streak (Version 6) -->
       <div id="dexProgress" class="dex-progress"></div>
       <!-- Search + Show + Sort (Version 6) -->
@@ -305,14 +313,14 @@
       <!-- Delete everything: small and tucked away (Version 5) -->
       <p class="erase-wrap"><button type="button" class="erase-link" id="eraseAllBtn">Delete everything…</button></p>
 
-      <p class="version">Fish Log · Version 7</p>
+      <p class="version">Fish Log · Version 8</p>
     </section>
   </main>
 
   <!-- ===== BOTTOM NAVIGATION (big buttons) ===== -->
   <nav class="bottom-nav">
     <button class="nav-btn" data-screen="list"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><b>Catches</b></button>
-    <button class="nav-btn" data-screen="collection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c2.5-4 7-6 11-5 2 .5 3.6 1.6 4.6 2.6L22 7v10l-3.4-2.6c-1 1-2.6 2.1-4.6 2.6-4 1-8.5-1-11-5z"/><path d="M8 11h.01"/></svg><b>Collection</b></button>
+    <button class="nav-btn" data-screen="collection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c2.5-4 7-6 11-5 2 .5 3.6 1.6 4.6 2.6L22 7v10l-3.4-2.6c-1 1-2.6 2.1-4.6 2.6-4 1-8.5-1-11-5z"/><path d="M8 11h.01"/></svg><b>Species</b></button>
     <button class="nav-btn nav-log active" data-screen="log" aria-label="Log a catch"><span class="log-bubble"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>Log</b></button>
     <button class="nav-btn" data-screen="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg><b>Stats</b></button>
     <button class="nav-btn" data-screen="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Settings</b><i class="nav-badge hidden" id="settingsBadge"></i></button>
