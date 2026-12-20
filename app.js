@@ -1,8 +1,10 @@
 /* ============================================================
-   Fish Log — Version 5 — app.js
+   Fish Log — Version 6 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 6 adds: 114 fish with rarities + points (score), weekly streak, collection search and
+     Show/Sort drop-downs, draw-your-own Other fish, real photos + places links, medium photo buttons.
    Version 5 adds: neater Log page, A–Z lists, more accurate location, unsaved catch remembered (draft),
      collection mystery + shading, tidier settings, safer Delete everything (with a safety copy).
    Version 4 adds: tidier Log page, drop-down lists, automatic time/place/weather, Estimate button,
@@ -534,7 +536,7 @@
     const isPB = c.weightG && !c.weightEst && key && prevBest > 0 && c.weightG > prevBest;   // estimates don't count
     let message = editId ? `Changes saved to your ${name} ✓` : (c.species ? `Saved your ${name} ✓` : 'Saved ✓ Add the name later from Catches.');
     if (isPB) message = `🏆 New personal best for ${dexFish ? dexFish.name : c.species}! ${weightText(c.weightG)} (was ${weightText(prevBest)})`;
-    if (isNewForDex) message = `🎉 New fish for your collection: ${dexFish.name}!` + (isPB ? ' And a personal best!' : '');
+    if (isNewForDex) message = `🎉 New fish: ${dexFish.name}! ${dexFish.rarity.name}, +${dexFish.rarity.points} points` + (isPB ? ' and a personal best!' : '');
 
     const label = editId ? `Updated ${name}` : `Added ${name}`;
     change(label, d => {
@@ -670,6 +672,9 @@
     // Trips (Version 3)
     const trips = Store.book().trips || [];
     const tr = tripRates();
+    // Version 6: score + streak
+    tiles.innerHTML += tile('Collection score', fmt(collectionScore()), `out of ${fmt(Fishdex.MAX_SCORE)}`) +
+      tile('Weekly streak', `🔥 ${weeklyStreak().n}`, weeklyStreak().n === 1 ? 'week' : 'weeks in a row');
     if (trips.length) {
       const blanks = trips.filter(t => t.end && !catchesInTrip(t).length).length;
       tiles.innerHTML +=
@@ -924,10 +929,11 @@
   }
 
   /* ==========================================================
-     7d. FISH COLLECTION (Version 3)
+     7d. FISH COLLECTION (Version 3; search, Show/Sort, score,
+         streak, rarities and "Other" fish added in Version 6)
      ========================================================== */
-  let openFishId = null;
-  let dexGroup = 'all';   // which section buttons are picked (Version 4)
+  let openFishId = null;      // a species id, or 'other:<name>' for unlisted fish
+  const fmt = n => n.toLocaleString('en-GB');
 
   // All catches grouped by which collection fish they are
   function dexCatches() {
@@ -936,53 +942,194 @@
       if (!c.species) return;
       const m = Fishdex.match(c.species);
       if (m) (byId[m.id] = byId[m.id] || []).push(c);
-      else (others[c.species] = others[c.species] || []).push(c);
+      else {
+        const k = c.species.trim().toLowerCase();
+        (others[k] = others[k] || { name: c.species.trim(), list: [] }).list.push(c);
+      }
     });
     return { byId, others };
+  }
+
+  /* ---------- Score: each species' points count once ---------- */
+  function collectionScore(byId = dexCatches().byId) {
+    return Fishdex.SPECIES.reduce((s, sp) => s + (byId[sp.id] ? sp.rarity.points : 0), 0);
+  }
+
+  /* ---------- Weekly streak: weeks in a row with a catch or a trip ---------- */
+  function weekStart(t) {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));   // back to Monday
+    return d;
+  }
+  function weeklyStreak() {
+    const book = Store.book();
+    const weeks = new Set([
+      ...book.catches.map(c => weekStart(c.time).getTime()),
+      ...(book.trips || []).map(t => weekStart(t.start).getTime())
+    ]);
+    const w = weekStart(Date.now());
+    const thisWeek = weeks.has(w.getTime());
+    if (!thisWeek) w.setDate(w.getDate() - 7);          // this week can still be saved
+    let n = 0;
+    while (weeks.has(w.getTime())) { n++; w.setDate(w.getDate() - 7); }
+    return { n, thisWeek };
+  }
+  function streakText() {
+    const { n, thisWeek } = weeklyStreak();
+    if (!n) return '🔥 Start a streak: go fishing this week.';
+    return `🔥 ${n}-week streak · ${thisWeek ? "you've fished this week ✓" : 'go fishing this week to keep it!'}`;
+  }
+
+  // A small coloured rarity label
+  const rarityTag = r => `<span class="rarity-tag" style="--rc:${r.color}">${r.name}</span>`;
+
+  /* ---------- Drawing "Other" fish people designed themselves ---------- */
+  const SHAPES = {
+    normal: { label: 'Normal', look: { h: .28, dorsal: 'single', tail: 'fork', pattern: 'scales' } },
+    deep:   { label: 'Deep & round', look: { h: .44, peak: .42, dorsal: 'long', tail: 'fork', pattern: 'scales' } },
+    long:   { label: 'Long & thin', look: { h: .17, nose: 'duck', dorsal: 'back', tail: 'fork' } },
+    flat:   { label: 'Flat', look: { shape: 'flat', pattern: 'speckle' } },
+    eel:    { label: 'Eel-like', look: { shape: 'eel' } },
+    shark:  { label: 'Shark-like', look: { shape: 'shark', h: .15 } }
+  };
+  const SWATCHES = ['#c9ccc8', '#8a9a62', '#5d7a35', '#b0903e', '#d8a13a', '#e0663a', '#c23b2e',
+                    '#7a5236', '#3f5260', '#4f86d1', '#8a5ab8', '#2a2a2a', '#f2f0e6'];
+  // Makes a colour darker (for the fish's back)
+  function darker(hex, amt = .4) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = sh => Math.round(((n >> sh) & 255) * (1 - amt)).toString(16).padStart(2, '0');
+    return '#' + ch(16) + ch(8) + ch(0);
+  }
+  // Turns a saved design into something Fishdex can draw
+  function customSpecies(name, design) {
+    const look = Object.assign({}, SHAPES[design.shape]?.look || SHAPES.normal.look, {
+      back: darker(design.main), body: design.main, belly: design.belly, fin: design.fin
+    });
+    return { id: 'custom', name, look };
+  }
+  const customDesign = name => (Store.data.customFish || {})[name.trim().toLowerCase()] || null;
+
+  /* ---------- Show / Sort / Search ---------- */
+  function sortValue(sp, mine, how) {
+    const real = mine.filter(c => !c.weightEst && c.weightG).map(c => c.weightG);
+    switch (how) {
+      case 'recent':  return mine.length ? -Math.max(...mine.map(c => +new Date(c.time))) : Infinity;
+      case 'first':   return mine.length ? Math.min(...mine.map(c => +new Date(c.time))) : Infinity;
+      case 'most':    return -mine.length;
+      case 'biggest': return real.length ? -Math.max(...real) : Infinity;
+      case 'rarity':  return -sp.rarity.points;
+      default:        return 0;
+    }
+  }
+
+  function fishCard(sp, mine) {
+    const best = Math.max(0, ...mine.filter(c => !c.weightEst).map(c => c.weightG || 0));
+    const card = document.createElement('button');
+    card.type = 'button';
+    const caught = mine.length > 0;
+    card.className = 'fish-card ' + (caught ? 'caught rarity-' + sp.rarity.name.toLowerCase() : 'locked');
+    if (caught) card.style.setProperty('--rc', sp.rarity.color);
+    card.innerHTML = `${caught ? '' : '<span class="mystery" aria-hidden="true">?</span>'}${Fishdex.drawFish(sp, !caught)}
+      <span class="fish-name">${esc(sp.name)}</span>
+      <span class="fish-sub">${rarityTag(sp.rarity)} ${caught ? `${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''}` : ''}</span>`;
+    card.onclick = () => showFishDetail(sp.id);
+    return card;
+  }
+
+  function otherCard(o) {
+    const design = customDesign(o.name);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'fish-card caught other-card';
+    const photo = [...o.list].reverse().find(c => c.photoId);
+    card.innerHTML = `${design ? Fishdex.drawFish(customSpecies(o.name, design), false)
+        : `<div class="other-placeholder">${photo ? '<img alt="">' : '🎨'}<small>${photo ? '' : 'Tap to draw it'}</small></div>`}
+      <span class="fish-name">${esc(o.name)}</span>
+      <span class="fish-sub"><span class="rarity-tag unconfirmed">Unconfirmed</span> ${o.list.length}×</span>`;
+    if (!design && photo) Photos.url(photo.photoId, 'thumb').then(u => { const i = card.querySelector('img'); if (u && i) i.src = u; });
+    card.onclick = () => showOtherDetail(o.name);
+    return card;
   }
 
   function renderCollection() {
     const { byId, others } = dexCatches();
     const total = Fishdex.SPECIES.length;
     const found = Fishdex.SPECIES.filter(sp => byId[sp.id]).length;
-    $('dexProgress').innerHTML = `<div class="dex-count"><b>${found}</b> of ${total} fish found</div>
-      <div class="dex-bar"><div style="width:${found / total * 100}%"></div></div>
-      <p class="hint">Catch a fish to reveal it. Tap any fish to learn about it.</p>`;
+    const score = collectionScore(byId);
+
+    // --- Score panel ---
+    $('dexProgress').innerHTML = `
+      <div class="score-panel">
+        <div class="score-main"><small>Collection score</small><b>⭐ ${fmt(score)}</b><span>/ ${fmt(Fishdex.MAX_SCORE)}</span></div>
+        <div class="dex-bar"><div style="width:${score / Fishdex.MAX_SCORE * 100}%"></div></div>
+        <div class="score-row"><span><b>${found}</b> of ${total} fish found</span><span>${streakText()}</span></div>
+      </div>
+      <p class="hint">Catch a fish to reveal it and win its points (once per fish). Tap any fish to learn about it.</p>`;
+
+    // --- Filters ---
+    const show = $('dexShow').value, how = $('dexSort').value;
+    const q = $('dexSearch').value.trim().toLowerCase();
+    const fitsSearch = names => !q || names.some(n => n.toLowerCase().includes(q));
+    let list = Fishdex.SPECIES.filter(sp => fitsSearch([sp.name, ...sp.aliases]));
+    if (show === 'caught') list = list.filter(sp => byId[sp.id]);
+    else if (show === 'notcaught') list = list.filter(sp => !byId[sp.id]);
+    else if (show.startsWith('r:')) list = list.filter(sp => sp.rarity.name === show.slice(2));
+    else if (show === 'other') list = [];
+    else if (show !== 'all') list = list.filter(sp => sp.group === show);
+
+    const sorted = arr => [...arr].sort((a, b) =>
+      (sortValue(a, byId[a.id] || [], how) - sortValue(b, byId[b.id] || [], how)) || a.name.localeCompare(b.name));
 
     const groups = $('dexGroups');
     groups.innerHTML = '';
-    Fishdex.GROUPS.filter(g => dexGroup === 'all' || g === dexGroup).forEach(g => {
-      const list = Fishdex.SPECIES.filter(sp => sp.group === g);
-      const got = list.filter(sp => byId[sp.id]).length;
+    const addSection = (title, sub, items) => {
       const sec = document.createElement('section');
-      sec.innerHTML = `<h2 class="dex-group">${g} <small>${got} of ${list.length}</small></h2><div class="dex-grid"></div>`;
+      sec.innerHTML = `<h2 class="dex-group">${esc(title)} <small>${sub}</small></h2><div class="dex-grid"></div>`;
       const grid = sec.querySelector('.dex-grid');
-      list.forEach(sp => {
-        const mine = byId[sp.id] || [];
-        const best = Math.max(0, ...mine.filter(c => !c.weightEst).map(c => c.weightG || 0));
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'fish-card ' + (mine.length ? 'caught' : 'locked');
-        card.innerHTML = `${mine.length ? '' : '<span class="mystery" aria-hidden="true">?</span>'}${Fishdex.drawFish(sp, !mine.length)}
-          <span class="fish-name">${esc(sp.name)}</span>
-          <span class="fish-sub">${mine.length ? `Caught ${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''}` : 'Not caught yet'}</span>`;
-        card.onclick = () => showFishDetail(sp.id);
-        grid.appendChild(card);
-      });
+      items.forEach(sp => grid.appendChild(fishCard(sp, byId[sp.id] || [])));
       groups.appendChild(sec);
-    });
+    };
 
-    // Fish you typed that aren't in the list
-    const otherNames = Object.keys(others).sort();
-    if (otherNames.length) {
-      const sec = document.createElement('section');
-      sec.innerHTML = `<h2 class="dex-group">Other fish you've caught <small>${otherNames.length}</small></h2>
-        <div class="chips">${otherNames.map(n => `<span class="chip on">${esc(n)} × ${others[n].length}</span>`).join('')}</div>
-        <p class="hint">Not in the collection list yet, or spelt differently. Check the spelling to add them to the collection.</p>`;
-      groups.appendChild(sec);
+    if (how === 'az' && (show === 'all' || show === 'caught' || show === 'notcaught' || show.startsWith('r:'))) {
+      // A–Z: keep the two water sections
+      Fishdex.GROUPS.forEach(g => {
+        const items = sorted(list.filter(sp => sp.group === g));
+        if (!items.length) return;
+        const all = Fishdex.SPECIES.filter(sp => sp.group === g);
+        addSection(g, `${all.filter(sp => byId[sp.id]).length} of ${all.length}`, items);
+      });
+    } else if (list.length) {
+      const sortName = $('dexSort').selectedOptions[0].textContent;
+      addSection(show === 'all' ? 'All fish' : $('dexShow').selectedOptions[0].textContent, sortName, sorted(list));
     }
-    if (openFishId) showFishDetail(openFishId, false);
+
+    // --- Other fish (not on the list) ---
+    const otherList = Object.values(others).filter(o => fitsSearch([o.name]))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if ((show === 'all' || show === 'other' || show === 'caught') && otherList.length) {
+      const sec = document.createElement('section');
+      sec.innerHTML = `<h2 class="dex-group">Other fish <small>${otherList.length}</small></h2>
+        <p class="hint">Fish you caught that aren't on the list (or were spelt differently). Tap one to draw it. They don't score points until they can be checked.</p>
+        <div class="dex-grid"></div>`;
+      otherList.forEach(o => sec.querySelector('.dex-grid').appendChild(otherCard(o)));
+      groups.appendChild(sec);
+    } else if (show === 'other') {
+      groups.innerHTML = '<div class="empty"><b>No other fish yet</b>If you catch a fish that isn\u2019t on the list, type its name when you log it and it appears here.</div>';
+    }
+
+    if (!groups.children.length) {
+      groups.innerHTML = '<div class="empty"><b>No fish found</b>Try a different search or “Show” choice.</div>';
+    }
+    if (openFishId) {
+      if (openFishId.startsWith('other:')) showOtherDetail(openFishId.slice(6), false);
+      else showFishDetail(openFishId, false);
+    }
   }
+
+  // Links that open in the browser (real photos / places)
+  const photoLink = name => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(name + ' fish UK')}`;
+  const placesLink = group => `https://www.google.com/maps/search/${encodeURIComponent(group === 'Sea & coast' ? 'sea fishing spots near me' : 'fishing lakes near me')}`;
 
   // Big view of one fish, shown at the top of the screen (not over it)
   async function showFishDetail(id, scroll = true) {
@@ -991,12 +1138,14 @@
     openFishId = id;
     const mine = (dexCatches().byId[id] || []).sort((a, b) => a.time.localeCompare(b.time));
     const box = $('fishDetail');
-    const bestC = mine.filter(c => c.weightG).sort((a, b) => b.weightG - a.weightG)[0];
+    const bestC = mine.filter(c => c.weightG && !c.weightEst).sort((a, b) => b.weightG - a.weightG)[0];
     const withPhoto = [...mine].reverse().find(c => c.photoId);
-    box.innerHTML = `<div class="fish-detail ${mine.length ? 'caught' : 'locked'}">
+    const r = sp.rarity;
+    box.innerHTML = `<div class="fish-detail ${mine.length ? 'caught rarity-' + r.name.toLowerCase() : 'locked'}" style="--rc:${r.color}">
         <div class="fish-detail-art">${Fishdex.drawFish(sp, !mine.length)}</div>
         <h2>${esc(sp.name)}</h2>
         <div class="fish-group">${esc(sp.group)}</div>
+        <div class="rarity-line">${rarityTag(r)} <b>${fmt(r.points)} points</b> <span class="muted">· ${esc(r.text)}</span></div>
         <p>${esc(sp.fact)}</p>
         ${mine.length ? `<div class="fish-facts">
             <div><small>Caught</small>${mine.length} ${mine.length === 1 ? 'time' : 'times'}</div>
@@ -1004,13 +1153,75 @@
             <div><small>Personal best</small>${bestC ? '🏆 ' + esc(weightText(bestC.weightG)) : 'No weight yet'}</div>
           </div>
           ${withPhoto ? '<img class="fish-photo" alt="Your photo of this fish">' : ''}`
-          : '<p class="locked-text">🔒 Not caught yet. Catch one to unlock it!</p>'}
+          : `<p class="locked-text">🔒 Not caught yet. Catch one to unlock it and win ${fmt(r.points)} points!</p>`}
+        <div class="detail-links">
+          <a class="btn btn-ghost" href="${photoLink(sp.name)}" target="_blank" rel="noopener">🔎 See real photos</a>
+          <a class="btn btn-ghost" href="${placesLink(sp.group)}" target="_blank" rel="noopener">📍 Find places to fish</a>
+        </div>
         <button type="button" class="btn btn-ghost" id="closeFishBtn">Close</button>
       </div>`;
     $('closeFishBtn').onclick = () => { openFishId = null; box.innerHTML = ''; };
     if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (withPhoto) {
       const u = await Photos.url(withPhoto.photoId, 'full');
+      const img = box.querySelector('.fish-photo');
+      if (u && img) img.src = u;
+    }
+  }
+
+  // An unlisted fish: your photo + draw it yourself (shape and colours)
+  async function showOtherDetail(name, scroll = true) {
+    const key = name.trim().toLowerCase();
+    const o = dexCatches().others[key];
+    if (!o) { openFishId = null; $('fishDetail').innerHTML = ''; return; }
+    openFishId = 'other:' + name;
+    const saved = customDesign(name);
+    let design = Object.assign({ shape: 'normal', main: '#b0903e', belly: '#f2f0e6', fin: '#7a5236' }, saved || {});
+    const photo = [...o.list].reverse().find(c => c.photoId);
+    const box = $('fishDetail');
+    const swatchRow = (field) => `<div class="swatches" data-field="${field}">${SWATCHES.map(c =>
+      `<button type="button" class="swatch${design[field] === c ? ' on' : ''}" style="background:${c}" data-c="${c}" aria-label="Colour ${c}"></button>`).join('')}</div>`;
+    box.innerHTML = `<div class="fish-detail caught other-detail">
+        <div class="fish-detail-art" id="designPreview"></div>
+        <h2>${esc(o.name)}</h2>
+        <div class="rarity-line"><span class="rarity-tag unconfirmed">Unconfirmed</span> <span class="muted">Not on the list yet, so it doesn't score points.</span></div>
+        <div class="fish-facts"><div><small>Caught</small>${o.list.length} ${o.list.length === 1 ? 'time' : 'times'}</div>
+          <div><small>First caught</small>${esc(dayText(o.list.map(c => c.time).sort()[0]))}</div></div>
+        ${photo ? '<img class="fish-photo" alt="Your photo of this fish">' : ''}
+        <h3>Draw your ${esc(o.name)}</h3>
+        <label class="field-label">Shape</label>
+        <div class="shape-picker">${Object.entries(SHAPES).map(([k, v]) =>
+          `<button type="button" class="chip${design.shape === k ? ' on' : ''}" data-shape="${k}">${v.label}</button>`).join('')}</div>
+        <label class="field-label">Main colour</label>${swatchRow('main')}
+        <label class="field-label">Belly colour</label>${swatchRow('belly')}
+        <label class="field-label">Fin colour</label>${swatchRow('fin')}
+        <button type="button" class="btn btn-big btn-float" id="saveDesignBtn">💾 Save drawing</button>
+        <div class="detail-links">
+          <a class="btn btn-ghost" href="${photoLink(o.name)}" target="_blank" rel="noopener">🔎 See real photos</a>
+        </div>
+        <button type="button" class="btn btn-ghost" id="closeFishBtn">Close</button>
+      </div>`;
+    const preview = () => { $('designPreview').innerHTML = Fishdex.drawFish(customSpecies(o.name, design), false); };
+    preview();
+    box.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => {
+      design.shape = b.dataset.shape;
+      box.querySelectorAll('[data-shape]').forEach(x => x.classList.toggle('on', x === b));
+      preview();
+    });
+    box.querySelectorAll('.swatches').forEach(row => row.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+      design[row.dataset.field] = b.dataset.c;
+      row.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b));
+      preview();
+    }));
+    $('saveDesignBtn').onclick = () => {
+      const d = Object.assign({}, design);
+      change(`Drew ${o.name}`, data => { data.customFish = data.customFish || {}; data.customFish[key] = d; },
+        `Saved your drawing of ${o.name} ✓`);
+    };
+    $('closeFishBtn').onclick = () => { openFishId = null; box.innerHTML = ''; };
+    if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (photo) {
+      const u = await Photos.url(photo.photoId, 'full');
       const img = box.querySelector('.fish-photo');
       if (u && img) img.src = u;
     }
@@ -1291,11 +1502,10 @@
     $('estimateBtn').onclick = estimate;
     ['wLb', 'wOz', 'wKg'].forEach(id => $(id).addEventListener('input', () => { est.weight = false; showEstimates(); }));
     $('lengthCm').addEventListener('input', () => { est.length = false; showEstimates(); });
-    document.querySelectorAll('#dexFilter button').forEach(b => b.onclick = () => {
-      dexGroup = b.dataset.g;
-      document.querySelectorAll('#dexFilter button').forEach(x => x.classList.toggle('on', x === b));
-      renderCollection();
-    });
+    // Version 6: collection search + Show + Sort
+    $('dexSearch').oninput = renderCollection;
+    $('dexShow').onchange = renderCollection;
+    $('dexSort').onchange = renderCollection;
     $('getWeatherBtn').onclick = locateAndLoadWeather;
     $('cancelEditBtn').onclick = () => { resetForm(); showScreen('list'); say('Editing cancelled. Nothing changed.'); };
     $('deleteCatchBtn').onclick = deleteCurrentCatch;

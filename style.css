@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 5 — style.css
+   Fish Log — Version 6 — style.css
    Look: deep lake water with a bright orange fishing float.
    Phone first: big buttons, big text, nothing over the screen.
    ============================================================ */
@@ -561,6 +561,78 @@ h1 { font-size: 1.45rem; margin: .2rem 0 .7rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .fish-card.locked, .fish-detail.locked { animation: none; }
+}
+
+/* ============================================================
+   Version 6 additions
+   ============================================================ */
+
+/* Medium-sized photo buttons (between the old big and small ones) */
+.photo-row { flex-wrap: wrap; }
+.photo-label { flex-basis: 100%; margin-bottom: 2px; }
+.photo-row .btn-small { flex: 1; min-height: 56px; font-size: 1.05rem; }
+
+/* Score panel at the top of the collection */
+.score-panel {
+  background: linear-gradient(140deg, #173f4a, #1c2a50); border: 1px solid rgba(178,107,255,.35);
+  border-radius: var(--radius); padding: 12px 14px;
+}
+.score-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.score-main small { flex-basis: 100%; color: var(--reed); font-size: .8rem; }
+.score-main b { font-size: 1.9rem; color: #fff27a; line-height: 1.1; }
+.score-main span { color: var(--reed); font-weight: 700; }
+.score-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: .88rem; color: var(--reed); }
+.score-row b { color: var(--float); }
+
+/* Search + drop-downs */
+.dex-controls { margin: 10px 0 4px; }
+.select-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.select-box { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--reed); font-weight: 700; }
+.select-box select {
+  min-height: 50px; border-radius: 14px; border: 2px solid var(--deep-3); background: var(--deep-2);
+  color: var(--foam); font: inherit; font-size: 1rem; font-weight: 700; padding: 0 10px; color-scheme: dark;
+}
+.select-box select:focus { border-color: var(--water); outline: none; }
+
+/* Rarity labels and coloured card edges */
+.rarity-tag {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  color: #10161c; background: var(--rc, #b8c2c4); vertical-align: middle;
+}
+.rarity-tag.unconfirmed { background: #6c7a80; color: #f0f4f5; }
+.fish-card.caught { border-color: var(--rc, rgba(255,122,61,.45)); border-width: 2px; }
+.fish-card.caught .fish-sub { color: var(--reed); }
+.rarity-line { margin: 6px 0 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fish-detail.caught { border-color: var(--rc, var(--float)); }
+
+/* Legendary, Exotic and Mythic catches shine */
+@keyframes shine { 0%, 100% { box-shadow: 0 0 6px var(--rc); } 50% { box-shadow: 0 0 18px var(--rc); } }
+.fish-card.rarity-legendary, .fish-card.rarity-exotic, .fish-card.rarity-mythic,
+.fish-detail.rarity-legendary, .fish-detail.rarity-exotic, .fish-detail.rarity-mythic { animation: shine 2.6s ease-in-out infinite; }
+.fish-card.rarity-mythic { background: linear-gradient(150deg, #4a4220, #1d3a44 60%); }
+
+/* Links under a fish */
+.detail-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.detail-links .btn { text-decoration: none; font-size: .92rem; min-height: 50px; padding: 8px; text-align: center; }
+
+/* "Other" fish */
+.other-placeholder {
+  aspect-ratio: 200 / 124; display: grid; place-items: center; border-radius: 10px;
+  background: rgba(0,0,0,.2); font-size: 2rem; overflow: hidden; position: relative;
+}
+.other-placeholder img { width: 100%; height: 100%; object-fit: cover; }
+.other-placeholder small { position: absolute; bottom: 6px; font-size: .75rem; color: var(--reed); }
+.other-detail h3 { color: var(--foam); margin-top: 16px; }
+.shape-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch {
+  width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer;
+}
+.swatch.on { border: 3px solid #fff; box-shadow: 0 0 0 3px var(--float); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fish-card.rarity-legendary, .fish-card.rarity-exotic, .fish-card.rarity-mythic,
+  .fish-detail.rarity-legendary, .fish-detail.rarity-exotic, .fish-detail.rarity-mythic { animation: none; }
 }
 
 /* Wider screens (PC): a little more breathing room */

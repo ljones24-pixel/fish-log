@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 5
+  Fish Log — Version 6
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
@@ -11,6 +11,9 @@
   Version 5: neater Log page, A–Z lists, more accurate location, unsaved
   catches remembered, mysterious collection with shaded fish, tidier settings
   and a much safer "Delete everything".
+  Version 6: 114 fish with rarities (Common → Mythic), a collection score,
+  weekly streak, search + Show/Sort drop-downs, draw-your-own "Other" fish,
+  real-photo and places links, and medium-sized photo buttons.
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -194,11 +197,40 @@
     <!-- ===== SCREEN: FISH COLLECTION (NEW in Version 3) ===== -->
     <section class="screen hidden" id="screen-collection">
       <h1>Your collection</h1>
+      <!-- Score, fish found and weekly streak (Version 6) -->
       <div id="dexProgress" class="dex-progress"></div>
-      <div class="segmented dex-filter" id="dexFilter">
-        <button type="button" data-g="all" class="on">All</button>
-        <button type="button" data-g="Lakes &amp; rivers">Lakes &amp; rivers</button>
-        <button type="button" data-g="Sea &amp; coast">Sea &amp; coast</button>
+      <!-- Search + Show + Sort (Version 6) -->
+      <div class="dex-controls">
+        <input class="big-input" id="dexSearch" type="search" placeholder="🔎 Search fish…" autocomplete="off">
+        <div class="select-row">
+          <label class="select-box"><span>Show</span>
+            <select id="dexShow">
+              <option value="all">All fish</option>
+              <option value="Lakes &amp; rivers">Lakes &amp; rivers</option>
+              <option value="Sea &amp; coast">Sea &amp; coast</option>
+              <option value="caught">Caught</option>
+              <option value="notcaught">Not caught yet</option>
+              <option value="r:Common">Common</option>
+              <option value="r:Uncommon">Uncommon</option>
+              <option value="r:Rare">Rare</option>
+              <option value="r:Epic">Epic</option>
+              <option value="r:Legendary">Legendary</option>
+              <option value="r:Exotic">Exotic</option>
+              <option value="r:Mythic">Mythic</option>
+              <option value="other">Other (not on the list)</option>
+            </select>
+          </label>
+          <label class="select-box"><span>Sort by</span>
+            <select id="dexSort">
+              <option value="az">A–Z</option>
+              <option value="recent">Recently caught</option>
+              <option value="first">First caught</option>
+              <option value="most">Most caught</option>
+              <option value="biggest">Biggest</option>
+              <option value="rarity">Rarest first</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div id="fishDetail"></div>
       <div id="dexGroups"></div>
@@ -267,7 +299,7 @@
       <!-- Delete everything: small and tucked away (Version 5) -->
       <p class="erase-wrap"><button type="button" class="erase-link" id="eraseAllBtn">Delete everything…</button></p>
 
-      <p class="version">Fish Log · Version 5</p>
+      <p class="version">Fish Log · Version 6</p>
     </section>
   </main>
 

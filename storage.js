@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 5 — storage.js
+   Fish Log — Version 6 — storage.js
    Saving, loading, undo/redo and backups.
    Everything is stored on the phone itself (localStorage).
    Nothing is sent to the internet.
@@ -21,6 +21,7 @@ const Store = (() => {
       format: 'fishlog',
       version: 1,
       settings: { weightUnit: 'lb' },
+      customFish: {},                 // drawings of "Other" fish (Version 6)
       currentBookId: bookId,
       books: [blankBook('My logbook', bookId)]
     };
@@ -36,6 +37,7 @@ const Store = (() => {
       throw new Error('not-fishlog');
     }
     delete data.photos;   // photos live in photos.js, not here (Version 2)
+    data.customFish = data.customFish && typeof data.customFish === 'object' ? data.customFish : {};   // Version 6
     data.settings = Object.assign({ weightUnit: 'lb' }, data.settings);
     data.books.forEach(b => {
       b.id = b.id || newId();
