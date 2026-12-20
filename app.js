@@ -1,8 +1,10 @@
 /* ============================================================
-   Fish Log — Version 6 — app.js
+   Fish Log — Version 7 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
+   Version 7 adds: app-like look (icons, centre Log button, compact rows, animations), Saved! highlight,
+     more sort options (Z–A, Least caught, Commonest first).
    Version 6 adds: 114 fish with rarities + points (score), weekly streak, collection search and
      Show/Sort drop-downs, draw-your-own Other fish, real photos + places links, medium photo buttons.
    Version 5 adds: neater Log page, A–Z lists, more accurate location, unsaved catch remembered (draft),
@@ -17,6 +19,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const esc = Charts.esc;
+
+  let lastSavedId = null;   // the catch just saved (gets a short highlight)
 
   // Location + weather waiting to be saved with the catch being typed in
   let pending = { lat: null, lon: null, weather: null, photoId: null };
@@ -66,7 +70,13 @@
      2. SCREENS (bottom navigation)
      ========================================================== */
   function showScreen(name) {
-    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== 'screen-' + name));
+    document.querySelectorAll('.screen').forEach(s => {
+      const show = s.id === 'screen-' + name;
+      if (show && s.classList.contains('hidden')) {   // Version 7: gentle slide-in
+        s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
+      }
+      s.classList.toggle('hidden', !show);
+    });
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
     if (name === 'stats') renderStats();   // charts drawn fresh each time
     if (name === 'collection') renderCollection();
@@ -259,8 +269,8 @@
     ['wLb', 'wOz', 'wKg'].forEach(id => $(id).classList.toggle('estimated', est.weight));
     $('lengthCm').classList.toggle('estimated', est.length);
     $('estimateHint').innerHTML = est.weight || est.length
-      ? `<b>~ Estimated ${est.weight ? 'weight' : 'length'}.</b> Personal bests only count real weighed fish.`
-      : 'Only measured one? Fill in the length <i>or</i> the weight, then tap Estimate to work out the other.';
+      ? `<b>~ Estimated ${est.weight ? 'weight' : 'length'}</b> (doesn't count for personal bests)`
+      : 'Fill in one, tap Estimate for the other.';
   }
 
   // Empty the form, ready for a new catch
@@ -283,7 +293,7 @@
     showEstimates();
     showPhoto();
     $('logTitle').textContent = 'Log a catch';
-    $('saveBtn').textContent = '🎣 Save catch';
+    $('saveBtn').textContent = 'Save catch';
     $('editActions').classList.add('hidden');
     showUnits();
     updateWhenSummary();
@@ -311,7 +321,7 @@
     showEstimates();
     showPhoto();
     $('logTitle').textContent = 'Edit catch';
-    $('saveBtn').textContent = '💾 Save changes';
+    $('saveBtn').textContent = 'Save changes';
     $('editActions').classList.remove('hidden');
     updateWhenSummary();
     showWeatherPreview();
@@ -558,6 +568,7 @@
       }
     }, message);
 
+    lastSavedId = c.id;   // Version 7: highlight it in the list
     resetForm();
     showScreen(isNewForDex ? 'collection' : 'list');
     if (isNewForDex) showFishDetail(dexFish.id);
@@ -617,7 +628,7 @@
       const meta = [timeText(c.time), c.spot, c.bait].filter(Boolean).map(esc).join(' · ');
       const wx = w ? `${esc(w.desc)}, ${w.tempC}°C, ${w.windMph} mph wind, ${w.pressure} mb` : 'No weather saved';
       const card = document.createElement('button');
-      card.className = 'catch-card' + (c.photoId ? ' has-photo' : '');
+      card.className = 'catch-card' + (c.photoId ? ' has-photo' : '') + (c.id === lastSavedId ? ' just-saved' : '');
       card.innerHTML = `
         ${c.photoId ? '<img class="catch-thumb" alt="">' : ''}
         <div>
@@ -634,6 +645,7 @@
         Photos.url(c.photoId, 'thumb').then(u => { if (u) img.src = u; });
       }
       card.onclick = () => editCatch(c.id);
+      if (c.id === lastSavedId) setTimeout(() => { lastSavedId = null; }, 2500);
       list.appendChild(card);
     });
   }
@@ -806,8 +818,7 @@
     const t = activeTrip();
     if (!t) {
       bar.className = 'trip-bar';
-      bar.innerHTML = `<button type="button" class="btn btn-ghost trip-start" id="startTripBtn">▶ Start a fishing trip</button>
-        <p class="hint">Fishing now? Start a trip and the app times how long you fish, so your stats show your best times, even on days you catch nothing.</p>`;
+      bar.innerHTML = `<button type="button" class="trip-start" id="startTripBtn"><span class="trip-dot"></span><span><b>Start fishing trip</b><small>Times your session for fairer stats</small></span><span class="chev">›</span></button>`;
       $('startTripBtn').onclick = startTrip;
       return;
     }
@@ -1019,6 +1030,8 @@
       case 'most':    return -mine.length;
       case 'biggest': return real.length ? -Math.max(...real) : Infinity;
       case 'rarity':  return -sp.rarity.points;
+      case 'common':  return sp.rarity.points;                       // Version 7
+      case 'least':   return mine.length ? mine.length : Infinity;   // Version 7 (not caught go last)
       default:        return 0;
     }
   }
@@ -1065,7 +1078,7 @@
         <div class="dex-bar"><div style="width:${score / Fishdex.MAX_SCORE * 100}%"></div></div>
         <div class="score-row"><span><b>${found}</b> of ${total} fish found</span><span>${streakText()}</span></div>
       </div>
-      <p class="hint">Catch a fish to reveal it and win its points (once per fish). Tap any fish to learn about it.</p>`;
+      <p class="hint">Catch a fish to reveal it and win its points.</p>`;
 
     // --- Filters ---
     const show = $('dexShow').value, how = $('dexSort').value;
@@ -1078,7 +1091,7 @@
     else if (show === 'other') list = [];
     else if (show !== 'all') list = list.filter(sp => sp.group === show);
 
-    const sorted = arr => [...arr].sort((a, b) =>
+    const sorted = arr => [...arr].sort((a, b) => how === 'za' ? b.name.localeCompare(a.name) :
       (sortValue(a, byId[a.id] || [], how) - sortValue(b, byId[b.id] || [], how)) || a.name.localeCompare(b.name));
 
     const groups = $('dexGroups');
@@ -1091,7 +1104,7 @@
       groups.appendChild(sec);
     };
 
-    if (how === 'az' && (show === 'all' || show === 'caught' || show === 'notcaught' || show.startsWith('r:'))) {
+    if ((how === 'az' || how === 'za') && (show === 'all' || show === 'caught' || show === 'notcaught' || show.startsWith('r:'))) {
       // A–Z: keep the two water sections
       Fishdex.GROUPS.forEach(g => {
         const items = sorted(list.filter(sp => sp.group === g));

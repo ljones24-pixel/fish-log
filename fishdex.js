@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 6 — fishdex.js   (NEW in Version 3)
+   Fish Log — Version 7 — fishdex.js   (NEW in Version 3)
    Your fish collection: a list of UK fish, each drawn by code.
    Fish you haven't caught show as dark silhouettes; catch one
    and it appears in colour (with your own photo, if you took one).
@@ -412,7 +412,7 @@ const Fishdex = (() => {
     'bluefin-tuna': 'Mythic',
     'sand-smelt': 'Common', 'rock-goby': 'Common', butterfish: 'Uncommon', pipefish: 'Uncommon',
     lumpsucker: 'Rare', megrim: 'Rare', torsk: 'Epic', topknot: 'Epic', 'cuckoo-ray': 'Epic',
-    'electric-ray': 'Legendary', 'angel-shark': 'Exotic', mako: 'Mythic'
+    'electric-ray': 'Legendary', 'angel-shark': 'Mythic', mako: 'Mythic'   // angel shark → Mythic in Version 7
   };
   SPECIES.forEach(sp => {
     sp.rarity = RARITIES.find(r => r.name === (RARITY_OF[sp.id] || 'Common'));

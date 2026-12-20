@@ -1,6 +1,6 @@
 # Fish Log – Plans
 
-A record of ideas so nothing gets forgotten. Updated in Version 6.
+A record of ideas so nothing gets forgotten. Updated in Version 7.
 
 ## Done so far
 - Version 1: log catches, weather, stats, logbooks, backups, undo/redo
@@ -9,6 +9,7 @@ A record of ideas so nothing gets forgotten. Updated in Version 6.
 - Version 4: tidier Log page, drop-down lists, automatic time/place/weather, Estimate button
 - Version 5: neater pages, A–Z lists, accurate location, unsaved catch remembered, mystery collection, safer Delete everything
 - Version 6: 114 fish, rarities and points, collection score, weekly streak, search and Show/Sort drop-downs, draw-your-own Other fish, real photos and places links
+- Version 7: app-like look (icons, centre Log button, compact rows, animations), Saved! highlight, more sort options, angel shark made Mythic
 
 ## Rarities (decided)
 | Rarity | Points | Description |

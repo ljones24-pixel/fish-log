@@ -1,5 +1,5 @@
 /* ============================================================
-   Fish Log — Version 6 — style.css
+   Fish Log — Version 7 — style.css
    Look: deep lake water with a bright orange fishing float.
    Phone first: big buttons, big text, nothing over the screen.
    ============================================================ */
@@ -633,6 +633,130 @@ h1 { font-size: 1.45rem; margin: .2rem 0 .7rem; }
 @media (prefers-reduced-motion: reduce) {
   .fish-card.rarity-legendary, .fish-card.rarity-exotic, .fish-card.rarity-mythic,
   .fish-detail.rarity-legendary, .fish-detail.rarity-exotic, .fish-detail.rarity-mythic { animation: none; }
+}
+
+/* ============================================================
+   Version 7: look and feel like an app
+   (these rules come last, so they win over older ones above)
+   ============================================================ */
+
+/* Line icons */
+.ic { width: 22px; height: 22px; flex-shrink: 0; }
+
+/* ---------- Header: slimmer, with a small message pill ---------- */
+.topbar { padding: calc(env(safe-area-inset-top) + 6px) 16px 6px; border-bottom-color: rgba(26,85,98,.6); }
+.brand-name { font-size: 1.05rem; letter-spacing: -.01em; }
+.brand-float { width: 14px; height: 28px; }
+.icon-btn { width: 46px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.04); }
+.icon-btn .ic { width: 20px; height: 20px; }
+.status {
+  display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
+  background: rgba(255,255,255,.05); font-size: .82rem; min-height: 0; max-width: 100%;
+}
+.status.ok { background: rgba(111,208,155,.12); }
+.status.warn { background: rgba(255,196,107,.12); }
+.status.err { background: rgba(255,143,138,.12); }
+
+/* ---------- Big page titles, like iPhone apps ---------- */
+h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; margin: .3rem 0 .8rem; }
+.hint { font-size: .84rem; }
+
+/* ---------- Gentle slide-in when you change screen ---------- */
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.screen.enter { animation: enter .22s ease-out; }
+
+/* ---------- Everything you tap gives a little "press" ---------- */
+.btn, .chip, .catch-card, .fish-card, .nav-btn, .icon-btn, .small-btn, .trip-start, .combo-item, .swatch {
+  transition: transform .08s ease, background .15s ease, border-color .15s ease;
+}
+.btn:active, .chip:active, .catch-card:active, .fish-card:active, .icon-btn:active,
+.small-btn:active, .trip-start:active, .swatch:active { transform: scale(.97); }
+
+/* ---------- Bottom bar with a big round Log button in the middle ---------- */
+.bottom-nav { grid-template-columns: repeat(5, 1fr); background: rgba(9,30,36,.97); backdrop-filter: blur(10px); }
+.nav-btn { gap: 3px; font-size: .7rem; }
+.nav-btn .ic { width: 24px; height: 24px; }
+.nav-btn b { font-weight: 700; }
+.nav-btn.active { color: var(--float); }
+.nav-log .log-bubble {
+  width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--float); color: #2a1004; margin-top: -26px;
+  box-shadow: 0 6px 16px rgba(255,122,61,.45), 0 0 0 5px var(--deep);
+}
+.nav-log .log-bubble .ic { width: 28px; height: 28px; stroke-width: 2.6; }
+.nav-btn span.log-bubble { filter: none; }   /* stay bright orange on every screen */
+.nav-log.active .log-bubble { box-shadow: 0 6px 20px rgba(255,122,61,.65), 0 0 0 5px var(--deep); }
+.nav-badge { top: 14px; }
+
+/* ---------- Trip button looks like a list row ---------- */
+.trip-start {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px;
+  background: var(--deep-2); border: 1px solid var(--deep-3); border-radius: var(--radius);
+  color: var(--foam); font: inherit; text-align: left; cursor: pointer;
+}
+.trip-start span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+.trip-start small { color: var(--reed); font-size: .8rem; }
+.trip-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px rgba(111,208,155,.18); }
+.chev { color: var(--reed); font-size: 1.6rem; line-height: 1; }
+
+/* ---------- Photo row ---------- */
+.photo-card { border: 1px solid var(--deep-3); border-style: solid; background: var(--deep-2); margin-top: 12px; }
+.photo-label { font-size: .8rem; color: var(--reed); font-weight: 700; }
+.photo-label small { font-weight: 400; }
+.photo-row .btn-small { min-height: 54px; gap: 8px; }
+
+/* ---------- The form: compact rows, like iPhone Settings ---------- */
+.form-section { padding: 10px 16px 14px; margin-top: 12px; border-color: rgba(26,85,98,.7); }
+.section-title { font-size: .78rem; font-weight: 800; color: var(--water); text-transform: none; letter-spacing: .02em; }
+.section-title span { display: none; }
+.form-section .field-label { font-size: .78rem; font-weight: 700; color: var(--reed); margin: 12px 0 0; }
+.form-section .big-input {
+  background: transparent; border: 0; border-bottom: 1.5px solid var(--deep-3); border-radius: 0;
+  padding: 10px 0; min-height: 50px; font-size: 1.08rem;
+}
+.form-section .big-input:focus { border-bottom-color: var(--water); }
+.form-section .combo .combo-input { padding-right: 48px; }
+.form-section .combo-toggle { top: 1px; right: -6px; }
+.combo.open .combo-input { border-radius: 0; }
+.combo-list { border-radius: 0 0 14px 14px; margin-top: -1px; }
+.combo-item { min-height: 54px; }
+.form-section .unit-box span { right: 2px; }
+.form-section .unit-box .big-input { padding-right: 34px; }
+.size-row .field-label { margin-top: 12px; }
+.btn-estimate { min-height: 46px; margin-top: 12px; font-size: .95rem; border-width: 1.5px; color: var(--water); border-color: rgba(63,182,196,.5); }
+#estimateHint { font-size: .8rem; text-align: center; }
+.big-input.estimated { border-bottom-style: dashed; border-bottom-color: var(--float); }
+
+.auto-card { background: rgba(0,0,0,.14); border: 0; padding: 10px 12px; }
+.auto-title { font-size: .72rem; }
+.auto-chips span { font-size: .82rem; padding: 4px 9px; }
+.btn-update { min-height: 44px; font-size: .9rem; border-width: 1.5px; }
+.more-details summary { font-size: .95rem; }
+.more-details .toggle { margin-top: 10px; }
+
+/* The Save button: big, bright and satisfying */
+#saveBtn { min-height: 62px; font-size: 1.15rem; border-radius: 18px; margin-top: 18px; letter-spacing: .01em; }
+.draft-note { font-size: .78rem; }
+
+/* ---------- Lists and cards: softer, less boxy ---------- */
+.catch-card, .chart, .panel, .tile, .fish-card { border-color: rgba(26,85,98,.7); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+.catch-card { border-radius: 18px; }
+.day-head { font-size: .75rem; margin-top: 18px; }
+
+/* Just-saved catch glows for a moment */
+@keyframes savedGlow {
+  0% { box-shadow: 0 0 0 0 rgba(111,208,155,.0); border-color: var(--good); transform: scale(.98); }
+  30% { box-shadow: 0 0 0 6px rgba(111,208,155,.35); transform: scale(1); }
+  100% { box-shadow: 0 2px 10px rgba(0,0,0,.12); border-color: rgba(26,85,98,.7); }
+}
+.catch-card.just-saved { animation: savedGlow 1.8s ease-out; }
+
+/* Settings rows a little tighter */
+.panel { padding: 14px 16px; }
+.panel h2 { font-size: 1.05rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.enter, .catch-card.just-saved { animation: none; }
 }
 
 /* Wider screens (PC): a little more breathing room */

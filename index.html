@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Fish Log — Version 6
+  Fish Log — Version 7
   ------------------------------------------------------------
   The main page. It holds the four screens (Log, Catches, Stats, Settings).
   Only one screen shows at a time; app.js switches between them.
@@ -14,6 +14,9 @@
   Version 6: 114 fish with rarities (Common → Mythic), a collection score,
   weekly streak, search + Show/Sort drop-downs, draw-your-own "Other" fish,
   real-photo and places links, and medium-sized photo buttons.
+  Version 7: looks and feels like an app — line icons, a centre Log button,
+  compact iPhone-style form rows, much less text, smooth animations,
+  a "Saved!" highlight, and more ways to sort the collection.
   Nothing pops up over the screen: messages appear in the bar at the top.
 -->
 <html lang="en-GB">
@@ -46,8 +49,8 @@
         </div>
       </div>
       <div class="undo-redo">
-        <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
-        <button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+        <button class="icon-btn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button class="icon-btn" id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       </div>
     </div>
     <!-- Friendly messages show here (never over the screen) -->
@@ -70,10 +73,10 @@
         <div class="photo-card" id="photoCard">
           <div class="photo-row" id="photoButtons">
             <span class="photo-label">Photo <small>(optional)</small></span>
-            <label class="btn btn-small btn-float file-btn">📸 Camera
+            <label class="btn btn-small btn-float file-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Camera
               <input type="file" id="photoCamera" accept="image/*" capture="environment">
             </label>
-            <label class="btn btn-small btn-ghost file-btn">🖼 Gallery
+            <label class="btn btn-small btn-ghost file-btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg> Gallery
               <input type="file" id="photoGallery" accept="image/*">
             </label>
           </div>
@@ -86,7 +89,7 @@
 
         <!-- ===== 1. THE FISH (Version 4: tidier sections) ===== -->
         <div class="form-section">
-          <h2 class="section-title"><span>1</span>The fish</h2>
+          <h2 class="section-title"><span>1</span>Fish</h2>
           <label class="field-label" for="species">What did you catch? <span class="optional" id="speciesOptional"></span></label>
           <div class="combo">
             <input class="big-input combo-input" id="species" placeholder="Tap to pick, or type…" autocomplete="off" autocapitalize="sentences">
@@ -111,12 +114,12 @@
             </div>
           </div>
           <button type="button" class="btn btn-ghost btn-estimate" id="estimateBtn">⚖ Estimate</button>
-          <p class="hint" id="estimateHint">Only measured one? Fill in the length <i>or</i> the weight, then tap Estimate to work out the other.</p>
+          <p class="hint" id="estimateHint">Fill in one, tap Estimate for the other.</p>
         </div>
 
         <!-- ===== 2. HOW ===== -->
         <div class="form-section">
-          <h2 class="section-title"><span>2</span>How you caught it</h2>
+          <h2 class="section-title"><span>2</span>How</h2>
           <label class="field-label" for="bait">Bait or lure</label>
           <div class="combo">
             <input class="big-input combo-input" id="bait" placeholder="Tap to pick, or type…" autocomplete="off" autocapitalize="sentences">
@@ -150,7 +153,7 @@
               <button type="button" class="btn btn-ghost" id="nowBtn">Now</button>
             </div>
             <div class="weather-preview" id="weatherPreview"></div>
-            <button type="button" class="btn btn-ghost btn-update" id="getWeatherBtn">📍 Update location</button>
+            <button type="button" class="btn btn-ghost btn-update" id="getWeatherBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg> Update location</button>
           </div>
         </div>
 
@@ -168,7 +171,7 @@
         <!-- Buttons -->
         <button type="submit" class="btn btn-big btn-float" id="saveBtn">🎣 Save catch</button>
         <!-- Version 5: what you type is remembered even if you close the app before saving -->
-        <p class="draft-note" id="draftNote">Not saved yet? No problem: what you've typed is remembered until you save.
+        <p class="draft-note" id="draftNote">Kept until you save.
           <button type="button" class="link-btn" id="clearFormBtn">Clear form</button></p>
         <div class="edit-actions hidden" id="editActions">
           <button type="button" class="btn btn-big btn-ghost" id="cancelEditBtn">Cancel editing</button>
@@ -179,7 +182,7 @@
 
     <!-- ===== SCREEN 2: CATCH LIST ===== -->
     <section class="screen hidden" id="screen-list">
-      <h1>Your catches</h1>
+      <h1>Catches</h1>
       <!-- Switch between single catches and whole trips (Version 3) -->
       <div class="segmented list-mode" id="listMode">
         <button type="button" data-mode="catches" class="on">Catches</button>
@@ -196,7 +199,7 @@
 
     <!-- ===== SCREEN: FISH COLLECTION (NEW in Version 3) ===== -->
     <section class="screen hidden" id="screen-collection">
-      <h1>Your collection</h1>
+      <h1>Collection</h1>
       <!-- Score, fish found and weekly streak (Version 6) -->
       <div id="dexProgress" class="dex-progress"></div>
       <!-- Search + Show + Sort (Version 6) -->
@@ -227,7 +230,10 @@
               <option value="first">First caught</option>
               <option value="most">Most caught</option>
               <option value="biggest">Biggest</option>
+              <option value="za">Z–A</option>
+              <option value="least">Least caught</option>
               <option value="rarity">Rarest first</option>
+              <option value="common">Commonest first</option>
             </select>
           </label>
         </div>
@@ -238,7 +244,7 @@
 
     <!-- ===== SCREEN 3: STATS ===== -->
     <section class="screen hidden" id="screen-stats">
-      <h1>Your patterns</h1>
+      <h1>Stats</h1>
       <div id="statTiles" class="tiles"></div>
       <div id="insights" class="insights"></div>
       <!-- Map (Version 3): needs internet to show the map pictures -->
@@ -299,17 +305,17 @@
       <!-- Delete everything: small and tucked away (Version 5) -->
       <p class="erase-wrap"><button type="button" class="erase-link" id="eraseAllBtn">Delete everything…</button></p>
 
-      <p class="version">Fish Log · Version 6</p>
+      <p class="version">Fish Log · Version 7</p>
     </section>
   </main>
 
   <!-- ===== BOTTOM NAVIGATION (big buttons) ===== -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-screen="log"><span>🎣</span>Log</button>
-    <button class="nav-btn" data-screen="list"><span>📋</span>Catches</button>
-    <button class="nav-btn" data-screen="collection"><span>📖</span>Collection</button>
-    <button class="nav-btn" data-screen="stats"><span>📊</span>Stats</button>
-    <button class="nav-btn" data-screen="settings"><span>⚙️</span>Settings<i class="nav-badge hidden" id="settingsBadge"></i></button>
+    <button class="nav-btn" data-screen="list"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><b>Catches</b></button>
+    <button class="nav-btn" data-screen="collection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c2.5-4 7-6 11-5 2 .5 3.6 1.6 4.6 2.6L22 7v10l-3.4-2.6c-1 1-2.6 2.1-4.6 2.6-4 1-8.5-1-11-5z"/><path d="M8 11h.01"/></svg><b>Collection</b></button>
+    <button class="nav-btn nav-log active" data-screen="log" aria-label="Log a catch"><span class="log-bubble"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>Log</b></button>
+    <button class="nav-btn" data-screen="stats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg><b>Stats</b></button>
+    <button class="nav-btn" data-screen="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Settings</b><i class="nav-badge hidden" id="settingsBadge"></i></button>
   </nav>
 
   <!-- Scripts: order matters (app.js uses the others) -->
