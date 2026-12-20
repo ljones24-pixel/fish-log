@@ -1,10 +1,8 @@
 /* ============================================================
-   Fish Log — Version 8 — app.js
+   Fish Log — Version 7 — app.js
    The main app: screens, the catch form, the list, stats,
    logbooks, backups and "are you sure?" checks.
    Uses: Store (storage.js), Photos (photos.js), Weather (weather.js), Charts (charts.js)
-   Version 8 adds: score + streak in the top bar, calmer 'Species' page with Latin names,
-     subtle movement (fish reveal, weather fade-in, live trip clock, score count-up).
    Version 7 adds: app-like look (icons, centre Log button, compact rows, animations), Saved! highlight,
      more sort options (Z–A, Least caught, Commonest first).
    Version 6 adds: 114 fish with rarities + points (score), weekly streak, collection search and
@@ -548,7 +546,7 @@
     const isPB = c.weightG && !c.weightEst && key && prevBest > 0 && c.weightG > prevBest;   // estimates don't count
     let message = editId ? `Changes saved to your ${name} ✓` : (c.species ? `Saved your ${name} ✓` : 'Saved ✓ Add the name later from Catches.');
     if (isPB) message = `🏆 New personal best for ${dexFish ? dexFish.name : c.species}! ${weightText(c.weightG)} (was ${weightText(prevBest)})`;
-    if (isNewForDex) message = `New species recorded: ${dexFish.name}` + (isPB ? ' (and a personal best)' : '');
+    if (isNewForDex) message = `🎉 New fish: ${dexFish.name}! ${dexFish.rarity.name}, +${dexFish.rarity.points} points` + (isPB ? ' and a personal best!' : '');
 
     const label = editId ? `Updated ${name}` : `Added ${name}`;
     change(label, d => {
@@ -573,7 +571,7 @@
     lastSavedId = c.id;   // Version 7: highlight it in the list
     resetForm();
     showScreen(isNewForDex ? 'collection' : 'list');
-    if (isNewForDex) showFishDetail(dexFish.id, true, true);   // with the reveal
+    if (isNewForDex) showFishDetail(dexFish.id);
   }
 
   function deleteCurrentCatch() {
@@ -686,7 +684,9 @@
     // Trips (Version 3)
     const trips = Store.book().trips || [];
     const tr = tripRates();
-    // (Version 8: score + streak moved to the top bar)
+    // Version 6: score + streak
+    tiles.innerHTML += tile('Collection score', fmt(collectionScore()), `out of ${fmt(Fishdex.MAX_SCORE)}`) +
+      tile('Weekly streak', `🔥 ${weeklyStreak().n}`, weeklyStreak().n === 1 ? 'week' : 'weeks in a row');
     if (trips.length) {
       const blanks = trips.filter(t => t.end && !catchesInTrip(t).length).length;
       tiles.innerHTML +=
@@ -812,13 +812,6 @@
     return h ? `${h}h ${m}m` : `${m}m`;
   }
 
-  // Live clock for a running trip, e.g. 1:23:45 (Version 8)
-  function clockText(ms) {
-    const sec = Math.max(0, Math.floor(ms / 1000));
-    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s2 = sec % 60;
-    return `${h}:${pad(m)}:${pad(s2)}`;
-  }
-
   // The bar at the top of the Log screen
   function renderTripBar() {
     const bar = $('tripBar');
@@ -834,7 +827,7 @@
     bar.className = 'trip-bar live';
     bar.innerHTML = `<div class="trip-live">
         <div><b><span class="live-dot"></span>Fishing trip running</b>
-        <small>Started ${timeText(t.start)} · <span id="tripClock">${clockText(ms)}</span> · ${n} fish</small></div>
+        <small>Started ${timeText(t.start)} · ${durationText(ms)} · ${n} ${n === 1 ? 'fish' : 'fish'}</small></div>
         <button type="button" class="btn btn-float" id="endTripBtn">■ End trip</button>
       </div>
       ${ms > 12 * 3600000 ? '<p class="hint warn-text">Started over 12 hours ago. Forgot to end it? End it now, then fix the end time in Catches → Trips.</p>' : ''}`;
@@ -1000,7 +993,7 @@
   }
 
   // A small coloured rarity label
-  const rarityTag = r => `<span class="rarity-text">${r.name}</span>`;   // Version 8: plain, not a coloured badge
+  const rarityTag = r => `<span class="rarity-tag" style="--rc:${r.color}">${r.name}</span>`;
 
   /* ---------- Drawing "Other" fish people designed themselves ---------- */
   const SHAPES = {
@@ -1048,10 +1041,11 @@
     const card = document.createElement('button');
     card.type = 'button';
     const caught = mine.length > 0;
-    card.className = 'fish-card ' + (caught ? 'caught' : 'locked');
-    card.innerHTML = `${Fishdex.drawFish(sp, !caught)}
+    card.className = 'fish-card ' + (caught ? 'caught rarity-' + sp.rarity.name.toLowerCase() : 'locked');
+    if (caught) card.style.setProperty('--rc', sp.rarity.color);
+    card.innerHTML = `${caught ? '' : '<span class="mystery" aria-hidden="true">?</span>'}${Fishdex.drawFish(sp, !caught)}
       <span class="fish-name">${esc(sp.name)}</span>
-      <span class="fish-sub">${caught ? `${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''} · ` : ''}${rarityTag(sp.rarity)}</span>`;
+      <span class="fish-sub">${rarityTag(sp.rarity)} ${caught ? `${mine.length}×${best ? ' · ' + esc(weightText(best)) : ''}` : ''}</span>`;
     card.onclick = () => showFishDetail(sp.id);
     return card;
   }
@@ -1065,7 +1059,7 @@
     card.innerHTML = `${design ? Fishdex.drawFish(customSpecies(o.name, design), false)
         : `<div class="other-placeholder">${photo ? '<img alt="">' : '🎨'}<small>${photo ? '' : 'Tap to draw it'}</small></div>`}
       <span class="fish-name">${esc(o.name)}</span>
-      <span class="fish-sub">${o.list.length}× · <span class="rarity-text">Unconfirmed</span></span>`;
+      <span class="fish-sub"><span class="rarity-tag unconfirmed">Unconfirmed</span> ${o.list.length}×</span>`;
     if (!design && photo) Photos.url(photo.photoId, 'thumb').then(u => { const i = card.querySelector('img'); if (u && i) i.src = u; });
     card.onclick = () => showOtherDetail(o.name);
     return card;
@@ -1078,9 +1072,13 @@
     const score = collectionScore(byId);
 
     // --- Score panel ---
-    // Version 8: just a simple line (score + streak now live in the top bar)
-    $('dexProgress').innerHTML = `<div class="species-count"><b>${found}</b> of ${total} species recorded</div>
-      <div class="dex-bar slim"><div style="width:${found / total * 100}%"></div></div>`;
+    $('dexProgress').innerHTML = `
+      <div class="score-panel">
+        <div class="score-main"><small>Collection score</small><b>⭐ ${fmt(score)}</b><span>/ ${fmt(Fishdex.MAX_SCORE)}</span></div>
+        <div class="dex-bar"><div style="width:${score / Fishdex.MAX_SCORE * 100}%"></div></div>
+        <div class="score-row"><span><b>${found}</b> of ${total} fish found</span><span>${streakText()}</span></div>
+      </div>
+      <p class="hint">Catch a fish to reveal it and win its points.</p>`;
 
     // --- Filters ---
     const show = $('dexShow').value, how = $('dexSort').value;
@@ -1147,7 +1145,7 @@
   const placesLink = group => `https://www.google.com/maps/search/${encodeURIComponent(group === 'Sea & coast' ? 'sea fishing spots near me' : 'fishing lakes near me')}`;
 
   // Big view of one fish, shown at the top of the screen (not over it)
-  async function showFishDetail(id, scroll = true, reveal = false) {
+  async function showFishDetail(id, scroll = true) {
     const sp = Fishdex.SPECIES.find(x => x.id === id);
     if (!sp) return;
     openFishId = id;
@@ -1156,15 +1154,11 @@
     const bestC = mine.filter(c => c.weightG && !c.weightEst).sort((a, b) => b.weightG - a.weightG)[0];
     const withPhoto = [...mine].reverse().find(c => c.photoId);
     const r = sp.rarity;
-    // Version 8: a newly recorded species fades from silhouette into colour
-    const art = reveal && mine.length
-      ? `<div class="reveal"><div>${Fishdex.drawFish(sp, false)}</div><div class="reveal-sil">${Fishdex.drawFish(sp, true)}</div></div>`
-      : Fishdex.drawFish(sp, !mine.length);
-    box.innerHTML = `<div class="fish-detail ${mine.length ? 'caught' : 'locked'}">
-        <div class="fish-detail-art">${art}</div>
+    box.innerHTML = `<div class="fish-detail ${mine.length ? 'caught rarity-' + r.name.toLowerCase() : 'locked'}" style="--rc:${r.color}">
+        <div class="fish-detail-art">${Fishdex.drawFish(sp, !mine.length)}</div>
         <h2>${esc(sp.name)}</h2>
-        ${sp.latin ? `<div class="latin">${esc(sp.latin)}</div>` : ''}
-        <div class="fish-group">${esc(sp.group)} · ${rarityTag(r)} · ${fmt(r.points)} points</div>
+        <div class="fish-group">${esc(sp.group)}</div>
+        <div class="rarity-line">${rarityTag(r)} <b>${fmt(r.points)} points</b> <span class="muted">· ${esc(r.text)}</span></div>
         <p>${esc(sp.fact)}</p>
         ${mine.length ? `<div class="fish-facts">
             <div><small>Caught</small>${mine.length} ${mine.length === 1 ? 'time' : 'times'}</div>
@@ -1172,7 +1166,7 @@
             <div><small>Personal best</small>${bestC ? '🏆 ' + esc(weightText(bestC.weightG)) : 'No weight yet'}</div>
           </div>
           ${withPhoto ? '<img class="fish-photo" alt="Your photo of this fish">' : ''}`
-          : `<p class="locked-text">Not yet recorded.</p>`}
+          : `<p class="locked-text">🔒 Not caught yet. Catch one to unlock it and win ${fmt(r.points)} points!</p>`}
         <div class="detail-links">
           <a class="btn btn-ghost" href="${photoLink(sp.name)}" target="_blank" rel="noopener">🔎 See real photos</a>
           <a class="btn btn-ghost" href="${placesLink(sp.group)}" target="_blank" rel="noopener">📍 Find places to fish</a>
@@ -1203,7 +1197,7 @@
     box.innerHTML = `<div class="fish-detail caught other-detail">
         <div class="fish-detail-art" id="designPreview"></div>
         <h2>${esc(o.name)}</h2>
-        <div class="rarity-line"><span class="rarity-text">Unconfirmed</span> <span class="muted">· not on the species list, so it doesn't add to your score</span></div>
+        <div class="rarity-line"><span class="rarity-tag unconfirmed">Unconfirmed</span> <span class="muted">Not on the list yet, so it doesn't score points.</span></div>
         <div class="fish-facts"><div><small>Caught</small>${o.list.length} ${o.list.length === 1 ? 'time' : 'times'}</div>
           <div><small>First caught</small>${esc(dayText(o.list.map(c => c.time).sort()[0]))}</div></div>
         ${photo ? '<img class="fish-photo" alt="Your photo of this fish">' : ''}
@@ -1469,27 +1463,6 @@
     Photos.cleanup(keep);
   }
 
-  /* ---------- Score + streak in the top bar (Version 8) ---------- */
-  let shownScore = null;
-  function updateTopStats() {
-    const score = collectionScore();
-    const { n } = weeklyStreak();
-    $('topStreak').querySelector('span').textContent = n;
-    const el = $('topScore').querySelector('span');
-    const from = shownScore ?? score;
-    shownScore = score;
-    if (from === score || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(score); return; }
-    // Count up (or down) smoothly
-    const start = performance.now(), ms = 700;
-    $('topScore').classList.add('bump');
-    const step = now => {
-      const t = Math.min(1, (now - start) / ms);
-      el.textContent = fmt(Math.round(from + (score - from) * (1 - (1 - t) ** 3)));
-      if (t < 1) requestAnimationFrame(step); else $('topScore').classList.remove('bump');
-    };
-    requestAnimationFrame(step);
-  }
-
   /* ==========================================================
      10. DRAW EVERYTHING
      ========================================================== */
@@ -1504,7 +1477,6 @@
     renderTripBar();
     renderSettings();
     renderBackupReminder();
-    updateTopStats();
     if (!$('screen-stats').classList.contains('hidden')) renderStats();
     if (!$('screen-collection').classList.contains('hidden')) renderCollection();
   }
@@ -1543,10 +1515,6 @@
     $('estimateBtn').onclick = estimate;
     ['wLb', 'wOz', 'wKg'].forEach(id => $(id).addEventListener('input', () => { est.weight = false; showEstimates(); }));
     $('lengthCm').addEventListener('input', () => { est.length = false; showEstimates(); });
-    // Version 8: tap the score or streak for a short explanation
-    $('topScore').onclick = () => say(`Score: ${fmt(collectionScore())}. Each species you record adds points once; rarer fish add more.`);
-    $('topStreak').onclick = () => say(streakText().replace('🔥 ', ''));
-
     // Version 6: collection search + Show + Sort
     $('dexSearch').oninput = renderCollection;
     $('dexShow').onchange = renderCollection;
@@ -1561,11 +1529,7 @@
       $('catchesView').classList.toggle('hidden', trips);
       $('tripsView').classList.toggle('hidden', !trips);
     });
-    // Version 8: the trip clock ticks every second (only the numbers change)
-    setInterval(() => {
-      const t = activeTrip(), el = $('tripClock');
-      if (t && el) el.textContent = clockText(Date.now() - new Date(t.start));
-    }, 1000);
+    setInterval(() => { if (activeTrip()) renderTripBar(); }, 60000);   // keep the trip timer ticking
     $('photoCamera').onchange = e => { photoPicked(e.target.files[0], true); e.target.value = ''; };
     $('photoGallery').onchange = e => { photoPicked(e.target.files[0], false); e.target.value = ''; };
     $('removePhotoBtn').onclick = removePhoto;
